@@ -79,7 +79,7 @@ trap 'umount "$staging"; rmdir "$staging"' EXIT
 cp -a /home "$staging/"
 cp -a /mnt/. "$staging/"
 python3 /usr/local/lib/worker-images/gecko_seed.py build \
-    --mode "$GECKO_SEED_MODE" --level "$GECKO_SEED_LEVEL" --seed-root "$staging/home/gecko-git-seed" --inputs "$inputs"
+    --level "$GECKO_SEED_LEVEL" --seed-root "$staging/home/gecko-git-seed" --inputs "$inputs"
 available_bytes=$(df -B1 --output=avail "$staging" | tail -n 1 | tr -d ' ')
 if (( available_bytes < 1073741824 )); then
     echo "Preloaded caches leave less than 1 GiB free in the 32 GiB seed filesystem: $available_bytes bytes" >&2

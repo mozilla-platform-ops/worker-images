@@ -424,7 +424,6 @@ build {
   provisioner "shell" {
     execute_command = "sudo -S bash -c '{{ .Vars }} {{ .Path }}'"
     environment_vars = [
-      "GECKO_SEED_MODE=${source.name == "gw-fxci-gcp-l1-2404-gui-alpha" ? "linux-native" : "linux-d2g"}",
       "GECKO_SEED_LEVEL=${startswith(source.name, "trusted-") ? "3" : "1"}",
     ]
     scripts = var.preloadCaches ? ["${path.cwd}/scripts/linux/common/preload-caches.sh"] : null
