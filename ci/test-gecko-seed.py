@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import hashlib
 import importlib.util
 import json
 import os
@@ -15,6 +16,18 @@ seed = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(seed)
 
 
+# Stands in for the run-task-git of the decision, which the seed pins by checksum.
+RUN_TASK_GIT = b"""
+import os
+
+
+def configure_cache_posix(cache, user, group, untrusted_caches, running_as_root):
+    with open(os.path.join(cache, ".cacherequires"), "wb") as fh:
+        fh.write(b"gid=%d\\nuid=%d\\nversion=1" % (group.gr_gid, user.pw_uid))
+"""
+CACHE_REQUIREMENTS = "gid=1000\nuid=1000\nversion=1"
+
+
 def git(repo, *args):
     return subprocess.check_output(["git", "-C", str(repo), *args], text=True).strip()
 
@@ -22,7 +35,7 @@ def git(repo, *args):
 def check(level, copied):
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
-        helper_hash = "a" * 64
+        helper_hash = hashlib.sha256(RUN_TASK_GIT).hexdigest()
         source = root / "source"
         source.mkdir()
         git(source, "init", "-q", "-b", "autoland")
@@ -38,12 +51,13 @@ def check(level, copied):
         revision = git(source, "rev-parse", "HEAD")
 
         image_seed = root / "image-seed"
+        chowned = []
         with (
-            patch.object(seed, "fetch", side_effect=AssertionError("Unpinned lookup")),
+            patch.object(seed, "fetch", return_value=RUN_TASK_GIT),
             patch.object(seed, "GIT_SOURCE", source.as_uri()),
+            patch.object(seed, "chown_worker", side_effect=chowned.append),
         ):
             seed.build(
-                "linux-native",
                 level,
                 image_seed,
                 {
@@ -59,6 +73,10 @@ def check(level, copied):
         ]
         expected.append(f"gecko-level-{level}-checkouts-git-shallow-v1")
         assert names == expected
+        assert len(chowned) == 1
+        for name in names:
+            requirements = image_seed / name / ".cacherequires"
+            assert requirements.read_text() == CACHE_REQUIREMENTS, name
 
         installed_seed = image_seed
         if copied:
@@ -107,7 +125,6 @@ if __name__ == "__main__":
     ):
         try:
             seed.build(
-                "linux-d2g",
                 3,
                 Path(directory) / "seed",
                 {

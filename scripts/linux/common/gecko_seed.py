@@ -42,7 +42,11 @@ def refresh_index(repo):
     os.chown(repo / ".git/index", owner.st_uid, owner.st_gid)
 
 
-def build(mode, level, seed_root, inputs):
+def chown_worker(path):
+    subprocess.run(["chown", "-R", "1000:1000", str(path)], check=True)
+
+
+def build(level, seed_root, inputs):
     decision = inputs["decision"]
     artifacts = f"{TC}/queue/v1/task/{decision}/artifacts/public"
     revision = inputs["gecko_revision"]
@@ -57,27 +61,28 @@ def build(mode, level, seed_root, inputs):
     cache = temp / name
     repo = cache / "gecko"
     cache.mkdir()
-    if mode == "linux-d2g":
-        run_task_git = fetch(f"{artifacts}/run-task-git")
-        if hashlib.sha256(run_task_git).hexdigest() != helper_hash:
-            raise ValueError(f"run-task-git checksum changed in decision {decision}")
-        wrapper = temp / "run-task-git"
-        wrapper.write_bytes(run_task_git)
-        runpy.run_path(str(wrapper))["configure_cache_posix"](
-            str(cache),
-            SimpleNamespace(pw_uid=1000, pw_name="worker"),
-            SimpleNamespace(gr_gid=1000, gr_name="worker"),
-            False,
-            True,
-        )
-        wrapper.unlink()
+    # Write the cache requirements of d2g tasks, which run as uid 1000 in their
+    # containers. Native tasks ignore them, and Generic Worker gives them the
+    # cache when they mount it.
+    run_task_git = fetch(f"{artifacts}/run-task-git")
+    if hashlib.sha256(run_task_git).hexdigest() != helper_hash:
+        raise ValueError(f"run-task-git checksum changed in decision {decision}")
+    wrapper = temp / "run-task-git"
+    wrapper.write_bytes(run_task_git)
+    runpy.run_path(str(wrapper))["configure_cache_posix"](
+        str(cache),
+        SimpleNamespace(pw_uid=1000, pw_name="worker"),
+        SimpleNamespace(gr_gid=1000, gr_name="worker"),
+        False,
+        True,
+    )
+    wrapper.unlink()
     git("init", repo)
     git("-C", repo, "remote", "add", "origin", GIT_SOURCE)
     git("-C", repo, "fetch", "--progress", "--no-tags", "--depth=1", "origin", revision)
     git("-C", repo, "checkout", "-B", "autoland", revision)
     (repo / ".git/worker-image-seed").write_text(revision + "\n")
-    if mode == "linux-d2g":
-        subprocess.run(["chown", "-R", "1000:1000", str(cache)], check=True)
+    chown_worker(cache)
     names = [name]
     if level == 1:
         names.append(name.replace("level-1", "level-3", 1))
@@ -142,7 +147,6 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     bake = commands.add_parser("build")
-    bake.add_argument("--mode", choices=("linux-native", "linux-d2g"), required=True)
     bake.add_argument("--level", type=int, choices=(1, 3), required=True)
     bake.add_argument("--seed-root", type=Path, required=True)
     bake.add_argument("--inputs", type=Path, required=True)
@@ -152,9 +156,7 @@ def main():
     boot.add_argument("--state-file", type=Path, required=True)
     args = parser.parse_args()
     if args.command == "build":
-        build(
-            args.mode, args.level, args.seed_root, json.loads(args.inputs.read_text())
-        )
+        build(args.level, args.seed_root, json.loads(args.inputs.read_text()))
     else:
         install(args.seed_root, args.destination_root, args.state_file)
 
