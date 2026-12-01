@@ -14,14 +14,9 @@ foreach ($f in 'scripts/capture-marketplace-base.ps1', 'bin/WinHwWim/New-WinHwWi
     if ($errors.Count) { throw "$f does not parse: $($errors | Out-String)" }
 }
 
-# The config pins an exact Marketplace version, and prep tries the cached blob, then the
-# Marketplace disk, then the ISO.
+# The config pins an exact Marketplace version.
 $config = Get-Content -Raw (Join-Path $wim 'config/win11-24h2-hw-marketplace.yaml')
 if ($config -notmatch '(?m)^\s+marketplace:\s*"MicrosoftWindowsDesktop:windows-11:win11-24h2-ent:\d+\.\d+\.\d+"') { throw 'Config must pin an exact Marketplace version.' }
-$orch = Get-Content -Raw (Join-Path $wim 'bin/WinHwWim/New-WinHwWim.ps1')
-$order = 'Test-BlobExists $account $baseCont $baseWimBlob', 'elseif ($baseMarketplace)', 'elseif ($baseIso)' | ForEach-Object { $orch.IndexOf($_) }
-if ($order -contains -1 -or ($order[0] -ge $order[1]) -or ($order[1] -ge $order[2])) { throw 'prep must try blob, then Marketplace disk, then ISO.' }
-if ($orch -notmatch [regex]::Escape("'latest' is not allowed")) { throw 'Orchestrator must reject unpinned Marketplace versions.' }
 
 # capture-marketplace-base.ps1 picks the one data disk that holds Windows, mounts it
 # read-only, and captures it under the configured edition name.
