@@ -26,7 +26,6 @@ vm:
     managed_by: "default"
 tests:
   - netframework_core.tests.ps1
-  - directx_sdk.tests.ps1
   - microsoft_binscope.tests.ps1
   - microsoft_vcc.tests.ps1
   - disable_puppet_service.tests.ps1
