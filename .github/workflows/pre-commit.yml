@@ -49,6 +49,10 @@ jobs:
       shell: pwsh
       run: ./ci/test-wim-build-identity.ps1
 
+    - name: Check WIM marketplace base
+      shell: pwsh
+      run: ./ci/test-wim-marketplace-base.ps1
+
     - name: Check Windows post-install cleanup
       shell: pwsh
       run: ./ci/test-post-install-cleanup.ps1

@@ -26,6 +26,7 @@ on:
         options:
           - win11-24h2-hw
           - win11-24h2-hw-test
+          - win11-24h2-hw-marketplace
           - win11-25h2-hw
           - win11-25h2-iso
           - win11-26h2-a11y
@@ -89,9 +90,18 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID_UNTRUSTED }}
 
+      # Empty unless the image config sets base.marketplace (a pinned Marketplace image URN).
+      - name: Resolve Marketplace base image
+        id: base
+        env:
+          IMAGE: ${{ inputs.image }}
+        run: echo "urn=$(yq '.base.marketplace // ""' "provisioners/windows/win-hw-wim/config/${IMAGE}.yaml")" >> "$GITHUB_OUTPUT"
+
       - name: Create ephemeral build VM
         shell: pwsh
-        run: ./ci/win-hw-wim-vm.ps1 -Action create -VmName $env:VM_NAME -ResourceGroup $env:RESOURCE_GROUP
+        env:
+          BASE_IMAGE: ${{ steps.base.outputs.urn }}
+        run: ./ci/win-hw-wim-vm.ps1 -Action create -VmName $env:VM_NAME -ResourceGroup $env:RESOURCE_GROUP -BaseImage $env:BASE_IMAGE
 
       - name: Build (kick off + wait)
         shell: pwsh

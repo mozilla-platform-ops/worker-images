@@ -197,6 +197,13 @@ Publishing to the MDT share for a canary deploy is still a deliberate step:
   convention `<os>-base-install.wim`), and caches it back to `resources/WIMs/` so later bakes reuse
   it — so a WIM bake can start from **just an uploaded ISO** (no manual WIM upload). If the
   media ships `install.esd`, every edition is exported to a WIM (`extract-wim-from-iso.ps1`).
+- **`base.marketplace` (fallback source)** — optional pinned Azure Marketplace image URN
+  (`publisher:offer:sku:exact-version`; `latest` is rejected). If `resources/WIMs/<base.wim>` is
+  absent, the workflow attaches a disk made from that image to the build VM, prep captures its
+  Windows partition as `base.wim` (named `base.edition`), and caches it in `resources/WIMs/`.
+  Name `base.wim` after the version so a new version gets a new base WIM. Example:
+  `config/win11-24h2-hw-marketplace.yaml`. Check the Marketplace license terms before using
+  the result outside Azure. Marketplace images carry the Azure VM Agent; the bake does not remove it.
 - **`base.edition`** — the edition NAME inside the WIM (a multi-edition `install.wim`
   has several indexes). `prepare-base-vhdx.ps1` resolves it to the index via
   `Get-WindowsImage`; if the name isn't found it fails and lists what's available. Run
