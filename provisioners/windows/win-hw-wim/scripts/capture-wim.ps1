@@ -17,6 +17,9 @@
 .PARAMETER Name
   Image /Name metadata.
 
+.PARAMETER Compression
+  WIM compression: Max (default), Fast or None.
+
 .EXAMPLE
   .\capture-wim.ps1 -BuildDir .\output\build -OutWim .\output\install.wim
 #>
@@ -24,7 +27,9 @@
 param(
     [Parameter(Mandatory)] [string] $BuildDir,
     [Parameter(Mandatory)] [string] $OutWim,
-    [string] $Name = 'win11-24h2-ci-baked'
+    [string] $Name = 'win11-24h2-ci-baked',
+    # Max is smallest and slowest to capture; Fast captures much quicker into a larger WIM.
+    [ValidateSet('Max', 'Fast', 'None')] [string] $Compression = 'Max'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -65,7 +70,7 @@ try {
 
     Write-Host "== DISM /Capture-Image -> $OutWim =="
     New-WindowsImage -ImagePath $OutWim -CapturePath $root -Name $Name `
-        -Description "Baked Windows HW CI image (ronin bake role)" -CompressionType Max -Verify | Out-Null
+        -Description "Baked Windows HW CI image (ronin bake role)" -CompressionType $Compression -Verify | Out-Null
 }
 finally {
     if ($mounted) { Dismount-VHD -Path $mounted -ErrorAction SilentlyContinue }

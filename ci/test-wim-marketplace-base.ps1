@@ -18,6 +18,13 @@ foreach ($f in 'scripts/capture-marketplace-base.ps1', 'bin/WinHwWim/New-WinHwWi
 $config = Get-Content -Raw (Join-Path $wim 'config/win11-24h2-hw-marketplace.yaml')
 if ($config -notmatch '(?m)^\s+marketplace:\s*"MicrosoftWindowsDesktop:windows-11:win11-24h2-ent:\d+\.\d+\.\d+"') { throw 'Config must pin an exact Marketplace version.' }
 
+# Capture compression defaults to Max so existing images are unchanged; the test config opts into Fast.
+$captureAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $wim 'scripts/capture-wim.ps1'), [ref]$null, [ref]$null)
+$default = $captureAst.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'Compression' } | ForEach-Object { $_.DefaultValue.Value }
+if ($default -ne 'Max') { throw 'capture-wim.ps1 must default to Max compression.' }
+if ($config -notmatch '(?m)^wim:\s*\n\s+compression:\s*Fast') { throw 'Marketplace test config must set wim.compression: Fast.' }
+if ((Get-Content -Raw (Join-Path $wim 'config/win11-24h2-hw.yaml')) -match 'compression') { throw 'Production config must keep the default compression.' }
+
 # capture-marketplace-base.ps1 picks the one data disk that holds Windows, mounts it
 # read-only, and captures it under the configured edition name.
 $script = Join-Path $wim 'scripts/capture-marketplace-base.ps1'

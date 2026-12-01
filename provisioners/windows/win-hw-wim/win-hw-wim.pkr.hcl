@@ -168,7 +168,7 @@ build {
   # ---- 5. Capture the generalized VHDX -> golden WIM (runs on the host) ----
   post-processor "shell-local" {
     inline = [
-      "powershell -NoProfile -ExecutionPolicy Bypass -File \"${path.root}/scripts/capture-wim.ps1\" -BuildDir \"${var.output_directory}\" -OutWim \"${var.output_wim}\" -Name \"${var.capture_name}\""
+      "powershell -NoProfile -ExecutionPolicy Bypass -File \"${path.root}/scripts/capture-wim.ps1\" -BuildDir \"${var.output_directory}\" -OutWim \"${var.output_wim}\" -Name \"${var.capture_name}\" -Compression \"${var.capture_compression}\""
     ]
   }
 }

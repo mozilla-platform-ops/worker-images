@@ -106,6 +106,12 @@ variable "output_wim" {
   description = "Path the capture post-processor writes the golden WIM to. Set per-image by the orchestrator (e.g. work/<image>/<image>-<buildid>.wim) so parallel/repeat builds never collide."
 }
 
+variable "capture_compression" {
+  type        = string
+  default     = "Max"
+  description = "WIM compression for the capture: Max, Fast or None."
+}
+
 variable "capture_name" {
   type        = string
   default     = "nuc-ci-baked"
