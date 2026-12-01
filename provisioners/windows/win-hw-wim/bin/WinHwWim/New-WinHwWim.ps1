@@ -170,8 +170,6 @@ $openvoxV  = Get-Val 'vm' 'openvox_version'
 $cpus      = [int](Get-Val 'vm' 'cpus')
 $memMb     = [int](Get-Val 'vm' 'memory_mb')
 $switch    = Get-Val 'vm' 'switch_name'
-$captureCompression = "$(Get-Val 'wim' 'compression')".Trim()
-if (-not $captureCompression) { $captureCompression = 'Max' }
 # Robust bool (real YAML bool OR quoted string). Shared default is false.
 $winUpdate = ("$(Get-Val 'vm' 'windows_update')".Trim() -match '^(true|1|yes)$')
 
@@ -185,7 +183,6 @@ if (($Stages -contains 'build') -and -not $bakeRole) { throw "config/$Image.yaml
 if ($baseMarketplace -and $baseMarketplace -notmatch '^[^:\s]+:[^:\s]+:[^:\s]+:\d+(\.\d+)+$') {
     throw "config/$Image.yaml: base.marketplace must be publisher:offer:sku:<exact version>; 'latest' is not allowed."
 }
-if ($captureCompression -notin 'Max', 'Fast', 'None') { throw "config/$Image.yaml: wim.compression must be Max, Fast or None." }
 if ($drvInject -and $drvCabUrls.Count -eq 0) { throw "config/$Image.yaml: drivers.inject is true but drivers.cabs is empty." }
 if (($Stages -contains 'iso') -and -not $baseIso) { throw "config/$Image.yaml: base.iso is required for the iso stage." }
 if ($Stages -contains 'plain') {
@@ -403,7 +400,6 @@ output_directory = "$($buildDir -replace '\\','/')"
 temp_path        = "$($pkrTmp -replace '\\','/')"
 output_wim       = "$($goldenWim -replace '\\','/')"
 capture_name     = "$Image-$BuildId"
-capture_compression = "$captureCompression"
 image_name       = "$Image"
 build_id         = "$BuildId"
 sbom_path        = "$($sbomMd -replace '\\','/')"

@@ -43,11 +43,6 @@ drivers:
     - "https://hardwareimaging.blob.core.windows.net/resources/drivers/nuc13-24h2-platform-drivers-20260827.zip"
     - "https://hardwareimaging.blob.core.windows.net/resources/drivers/nuc12-24h2-platform-drivers-20260827.zip"
 
-# Test: capture with Fast compression instead of Max. Max took 34 of about 100 minutes on the
-# 2026-09-30 build. Compare WIM size and deploy time before using this for production.
-wim:
-  compression: Fast
-
 ronin:
   org: default
   repo: default
