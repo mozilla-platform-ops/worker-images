@@ -88,74 +88,84 @@ variable "access_token" {
 
 # The Gecko seed makes the image take longer than the 5m default to register.
 source "googlecompute" "gw-fxci-gcp-l1-2404-gui-alpha" {
-  disk_size           = var.disk_size
-  image_licenses      = ["projects/vm-options/global/licenses/enable-vmx"]
-  image_name          = var.image_name
-  machine_type        = "e2-standard-4"
-  state_timeout       = "30m"
-  project_id          = var.project_id
-  source_image_family = var.source_image_family
-  ssh_username        = "ubuntu"
-  zone                = var.zone
-  use_iap             = true
+  disk_size                    = var.disk_size
+  image_licenses               = ["projects/vm-options/global/licenses/enable-vmx"]
+  image_name                   = var.image_name
+  machine_type                 = "e2-standard-4"
+  state_timeout                = "30m"
+  project_id                   = var.project_id
+  source_image_family          = var.source_image_family
+  ssh_username                 = "ubuntu"
+  use_os_login                 = true
+  oslogin_ssh_key_expire_after = "12h"
+  zone                         = var.zone
+  use_iap                      = true
 }
 
 source "googlecompute" "trusted-gw-fxci-gcp-l3-2404-headless-alpha" {
-  disk_size               = var.disk_size
-  disk_type               = "pd-ssd"
-  image_licenses          = ["projects/vm-options/global/licenses/enable-vmx"]
-  image_name              = var.image_name
-  machine_type            = "e2-standard-4"
-  state_timeout           = "30m"
-  project_id              = var.project_id
-  source_image_family     = var.source_image_family
-  ssh_username            = "ubuntu"
-  zone                    = var.zone
-  use_iap                 = true
-  image_guest_os_features = ["GVNIC"]
+  disk_size                    = var.disk_size
+  disk_type                    = "pd-ssd"
+  image_licenses               = ["projects/vm-options/global/licenses/enable-vmx"]
+  image_name                   = var.image_name
+  machine_type                 = "e2-standard-4"
+  state_timeout                = "30m"
+  project_id                   = var.project_id
+  source_image_family          = var.source_image_family
+  ssh_username                 = "ubuntu"
+  use_os_login                 = true
+  oslogin_ssh_key_expire_after = "12h"
+  zone                         = var.zone
+  use_iap                      = true
+  image_guest_os_features      = ["GVNIC"]
 }
 
 source "googlecompute" "gw-fxci-gcp-l1-2404-headless-alpha" {
-  disk_size               = var.disk_size
-  disk_type               = "pd-ssd"
-  image_licenses          = ["projects/vm-options/global/licenses/enable-vmx"]
-  image_name              = var.image_name
-  machine_type            = "e2-standard-4"
-  state_timeout           = "30m"
-  project_id              = var.project_id
-  source_image_family     = var.source_image_family
-  ssh_username            = "ubuntu"
-  zone                    = var.zone
-  use_iap                 = true
-  image_guest_os_features = ["GVNIC"]
+  disk_size                    = var.disk_size
+  disk_type                    = "pd-ssd"
+  image_licenses               = ["projects/vm-options/global/licenses/enable-vmx"]
+  image_name                   = var.image_name
+  machine_type                 = "e2-standard-4"
+  state_timeout                = "30m"
+  project_id                   = var.project_id
+  source_image_family          = var.source_image_family
+  ssh_username                 = "ubuntu"
+  use_os_login                 = true
+  oslogin_ssh_key_expire_after = "12h"
+  zone                         = var.zone
+  use_iap                      = true
+  image_guest_os_features      = ["GVNIC"]
 }
 
 source "googlecompute" "gw-fxci-gcp-l1-2404-arm64-headless-alpha" {
-  disk_size               = var.disk_size
-  image_licenses          = ["projects/vm-options/global/licenses/enable-vmx"]
-  image_name              = var.image_name
-  machine_type            = "t2a-standard-8"
-  state_timeout           = "30m"
-  project_id              = var.project_id
-  source_image_family     = var.source_image_family
-  ssh_username            = "ubuntu"
-  zone                    = var.zone
-  use_iap                 = true
-  image_guest_os_features = ["GVNIC"]
+  disk_size                    = var.disk_size
+  image_licenses               = ["projects/vm-options/global/licenses/enable-vmx"]
+  image_name                   = var.image_name
+  machine_type                 = "t2a-standard-8"
+  state_timeout                = "30m"
+  project_id                   = var.project_id
+  source_image_family          = var.source_image_family
+  ssh_username                 = "ubuntu"
+  use_os_login                 = true
+  oslogin_ssh_key_expire_after = "12h"
+  zone                         = var.zone
+  use_iap                      = true
+  image_guest_os_features      = ["GVNIC"]
 }
 
 source "googlecompute" "trusted-gw-fxci-gcp-l3-2404-arm64-headless-alpha" {
-  disk_size               = var.disk_size
-  image_licenses          = ["projects/vm-options/global/licenses/enable-vmx"]
-  image_name              = var.image_name
-  machine_type            = "t2a-standard-8"
-  state_timeout           = "30m"
-  project_id              = var.project_id
-  source_image_family     = var.source_image_family
-  ssh_username            = "ubuntu"
-  zone                    = var.zone
-  use_iap                 = true
-  image_guest_os_features = ["GVNIC"]
+  disk_size                    = var.disk_size
+  image_licenses               = ["projects/vm-options/global/licenses/enable-vmx"]
+  image_name                   = var.image_name
+  machine_type                 = "t2a-standard-8"
+  state_timeout                = "30m"
+  project_id                   = var.project_id
+  source_image_family          = var.source_image_family
+  ssh_username                 = "ubuntu"
+  use_os_login                 = true
+  oslogin_ssh_key_expire_after = "12h"
+  zone                         = var.zone
+  use_iap                      = true
+  image_guest_os_features      = ["GVNIC"]
 }
 
 build {
