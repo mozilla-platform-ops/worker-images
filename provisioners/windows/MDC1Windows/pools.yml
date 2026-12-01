@@ -49,8 +49,8 @@ pools:
     dev: "RELOPS-2668-fleetbench-persistence"
     src_Organisation: "mozilla-platform-ops"
     src_Repository: "ronin_puppet"
-    src_Branch: "RELOPS-2668-fleetbench-persistence"
-    hash: "aeb3aa05"
+    src_Branch: "perf/windows-facts"
+    hash: "10a9df9fba4b238a007f8755580cd1a6bc61d198"
     secret_date: "02-24-2026"
     domain_suffix: "wintest2.releng.mdc1.mozilla.com"
     nodes:
@@ -106,8 +106,8 @@ pools:
     image: "win11-24h2-hw-test-20260930-201046"
     src_Organisation: "mozilla-platform-ops"
     src_Repository: "ronin_puppet"
-    src_Branch: "RELOPS-2668-fleetbench-persistence"
-    hash: "aeb3aa05"
+    src_Branch: "perf/windows-facts"
+    hash: "10a9df9fba4b238a007f8755580cd1a6bc61d198"
     secret_date: "02-06-2026"
     domain_suffix: "wintest2.releng.mdc1.mozilla.com"
     nodes:
