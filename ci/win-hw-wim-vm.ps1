@@ -32,7 +32,10 @@ param(
     [int]    $DataDiskGB     = 512,
     # Pre-provisioned user-assigned identity (Terraform) attached to the VM for blob
     # access — so no per-run role assignment (and no role-assignment rights) is needed.
-    [string] $BuilderIdentityName = 'id-central-us-hardware-imaging-builder'
+    [string] $BuilderIdentityName = 'id-central-us-hardware-imaging-builder',
+    # Optional pinned Marketplace image (publisher:offer:sku:version). A disk made from it is
+    # attached to the VM so the build can capture a base WIM from it. Empty = no extra disk.
+    [string] $BaseImage = ''
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -95,6 +98,15 @@ if ($Action -eq 'create') {
         catch { Write-Warning "phase 2 attempt $i failed; retry in 30s. $_"; Start-Sleep 30 }
     }
     if (-not $ok) { throw 'Bootstrap phase 2 (tooling) failed after retries.' }
+    # Attach AFTER bootstrap: bootstrap-build-host.ps1 formats the first RAW disk as F:, and
+    # this disk is not RAW. Teardown deletes it with the VM's other data disks.
+    if ($BaseImage) {
+        $baseDisk = "${VmName}_marketplace_base"
+        Write-Host "== Creating disk $baseDisk from $BaseImage and attaching it to $VmName =="
+        Az disk create -g $ResourceGroup -n $baseDisk --image-reference $BaseImage `
+            --hyper-v-generation V2 --sku Premium_LRS --output none
+        Az vm disk attach -g $ResourceGroup --vm-name $VmName --name $baseDisk --output none
+    }
     Write-Host "== Ephemeral build VM $VmName ready =="
 }
 else {

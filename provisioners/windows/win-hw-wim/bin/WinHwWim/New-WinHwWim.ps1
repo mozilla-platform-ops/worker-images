@@ -9,8 +9,9 @@
   config/win-hw-wim-defaults.yaml for any field set to the string "default"),
   derives per-image namespaced names so many WIMs coexist, and runs the pipeline:
 
-    prep    : get base WIM (download, or extract from base.iso if the WIM is
-              absent) -> prepare-base-vhdx -> register-base-vm
+    prep    : get base WIM (download, or capture it from the attached Marketplace
+              disk / extract it from base.iso if the WIM is absent)
+              -> prepare-base-vhdx -> register-base-vm
     build   : packer build (WU -> bake role -> sysprep -> capture)  -> <image>.wim
     publish : upload captured WIM (+ .sha256) to captured/<image>/
 
@@ -115,6 +116,9 @@ $baseCfg   = if ($cfg.ContainsKey('base') -and $cfg['base']) { $cfg['base'] } el
 $baseWim   = $baseCfg['wim']       # source WIM blob (WIM bakes)
 $edition   = $baseCfg['edition']
 $baseIso   = $baseCfg['iso']       # source Win11 ISO blob (iso builds)
+# Pinned Azure Marketplace image URN (publisher:offer:sku:version). The workflow attaches a disk
+# made from it to the build VM; prep captures that disk when the base WIM blob is absent.
+$baseMarketplace = "$($baseCfg['marketplace'])".Trim()
 
 # Robust bool: handles real YAML booleans AND quoted strings ("true"/"false").
 $drvInject = ("$(Get-Val 'drivers' 'inject')".Trim() -match '^(true|1|yes)$')
@@ -176,6 +180,9 @@ $wimStages = ($Stages -contains 'prep') -or ($Stages -contains 'build')
 if ($wimStages -and -not $baseWim) { throw "config/$Image.yaml: base.wim is required." }
 if ($wimStages -and -not $edition) { throw "config/$Image.yaml: base.edition is required (the WIM edition name; empty would silently default to index 1)." }
 if (($Stages -contains 'build') -and -not $bakeRole) { throw "config/$Image.yaml: ronin.bake_role is required." }
+if ($baseMarketplace -and $baseMarketplace -notmatch '^[^:\s]+:[^:\s]+:[^:\s]+:\d+(\.\d+)+$') {
+    throw "config/$Image.yaml: base.marketplace must be publisher:offer:sku:<exact version>; 'latest' is not allowed."
+}
 if ($drvInject -and $drvCabUrls.Count -eq 0) { throw "config/$Image.yaml: drivers.inject is true but drivers.cabs is empty." }
 if (($Stages -contains 'iso') -and -not $baseIso) { throw "config/$Image.yaml: base.iso is required for the iso stage." }
 if ($Stages -contains 'plain') {
@@ -317,6 +324,12 @@ if ($Stages -contains 'prep') {
     if (Test-BlobExists $account $baseCont $baseWimBlob) {
         & $ps 'download-wim.ps1' @('-Blob', "$baseCont/$baseWimBlob", '-Dest', $localBase, '-Account', $account)
     }
+    elseif ($baseMarketplace) {
+        Write-Host "  $baseCont/$baseWimBlob not present -> capturing it from the attached Marketplace disk ($baseMarketplace)"
+        & $ps 'capture-marketplace-base.ps1' @('-OutWim', $localBase, '-Edition', $edition)
+        Write-Host "  caching captured base WIM back to $baseCont/$baseWimBlob"
+        & $ps 'upload-wim.ps1'               @('-Wim', $localBase, '-Container', $baseCont, '-Account', $account, '-BlobName', $baseWimBlob)
+    }
     elseif ($baseIso) {
         Write-Host "  $baseCont/$baseWimBlob not present -> extracting it from $baseCont/$baseIsoBlob"
         $localSrcIso = Join-Path $work $baseIso
@@ -327,7 +340,7 @@ if ($Stages -contains 'prep') {
         Remove-Item $localSrcIso -Force -ErrorAction SilentlyContinue
     }
     else {
-        throw "$baseCont/$baseWimBlob not found and config/$Image.yaml has no base.iso fallback to extract it from."
+        throw "$baseCont/$baseWimBlob not found and config/$Image.yaml has no base.marketplace or base.iso fallback to create it from."
     }
 
     if (-not $WinRMPassword) {
