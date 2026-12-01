@@ -46,7 +46,8 @@ pools:
     git_version: "2.56.0.2"
     Description: "NUC12 Hardware Reference Staging/Testing Pool"
     image: "win11-24h2-hw-test-20260930-201046"
-    dev: "RELOPS-2668-fleetbench-persistence"
+    # Keep this branch: PXE loads this pool config from the dev ref.
+    dev: "relops/ronin-puppet-pr-1539-alpha-pxe"
     src_Organisation: "mozilla-platform-ops"
     src_Repository: "ronin_puppet"
     src_Branch: "perf/windows-facts"
@@ -101,7 +102,8 @@ pools:
     puppet_version: "8.10.0"
     openvox_version: "8.19.2"
     git_version: "2.50.0"
-    dev: "RELOPS-2673-pxe-canary-dev"
+    # Keep this branch: PXE loads this pool config from the dev ref.
+    dev: "relops/ronin-puppet-pr-1539-alpha-pxe"
     Description: "NUC12 Hardware Performance Staging/Testing Pool"
     image: "win11-24h2-hw-test-20260930-201046"
     src_Organisation: "mozilla-platform-ops"
