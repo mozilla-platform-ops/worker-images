@@ -48,7 +48,16 @@ PY
     resize2fs "$device"
 fi
 # Preserve SSH keys installed by the guest agent before the bind mount.
-cp -au /home/. /mnt/home/
+# The guest agent can remove OS Login users during the copy. Retry when
+# files vanish, so a missing file does not block worker.service.
+copy_home() {
+    for _ in 1 2 3 4 5; do
+        cp -au /home/. /mnt/home/ && return 0
+        sleep 1
+    done
+    return 1
+}
+copy_home
 mount --bind /mnt/home /home
 mkdir -p /mnt/generic-worker/caches /mnt/generic-worker/downloads /mnt/var/lib/docker
 df -h /home /mnt
