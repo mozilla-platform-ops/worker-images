@@ -26,7 +26,6 @@ on:
         options:
           - win11-24h2-hw
           - win11-24h2-hw-test
-          - win11-24h2-hw-marketplace
           - win11-25h2-hw
           - win11-25h2-iso
           - win11-26h2-a11y
@@ -90,29 +89,9 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID_UNTRUSTED }}
 
-      # Empty unless the image config sets base.marketplace (a pinned Marketplace image URN)
-      # and its base WIM is not cached in blob storage yet.
-      - name: Resolve Marketplace base image
-        id: base
-        env:
-          IMAGE: ${{ inputs.image }}
-        run: |
-          cfg=provisioners/windows/win-hw-wim/config
-          urn=$(yq '.base.marketplace // ""' "$cfg/${IMAGE}.yaml")
-          if [ -n "$urn" ]; then
-            cached=$(az storage blob exists --auth-mode login --query exists -o tsv \
-              --account-name "$(yq .storage.account "$cfg/win-hw-wim-defaults.yaml")" \
-              --container-name "$(yq .storage.base_container "$cfg/win-hw-wim-defaults.yaml")" \
-              --name "WIMs/$(yq .base.wim "$cfg/${IMAGE}.yaml")")
-            if [ "$cached" = true ]; then urn=; fi
-          fi
-          echo "urn=$urn" >> "$GITHUB_OUTPUT"
-
       - name: Create ephemeral build VM
         shell: pwsh
-        env:
-          BASE_IMAGE: ${{ steps.base.outputs.urn }}
-        run: ./ci/win-hw-wim-vm.ps1 -Action create -VmName $env:VM_NAME -ResourceGroup $env:RESOURCE_GROUP -BaseImage $env:BASE_IMAGE
+        run: ./ci/win-hw-wim-vm.ps1 -Action create -VmName $env:VM_NAME -ResourceGroup $env:RESOURCE_GROUP
 
       - name: Build (kick off + wait)
         shell: pwsh
