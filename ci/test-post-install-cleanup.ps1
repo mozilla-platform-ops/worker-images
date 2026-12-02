@@ -106,7 +106,12 @@ function Stop-Transcript { $global:cleanupTest.closed++ }
 function Get-ScheduledTask { if ($global:cleanupTest.task) { [pscustomobject]@{ TaskName = 'BakeNetwork' } } }
 function Stop-ScheduledTask {}
 function Unregister-ScheduledTask { $global:cleanupTest.task = $false }
-function Test-Path { param($LiteralPath); return $LiteralPath -like 'HKLM:*' }
+function Test-Path {
+    param($LiteralPath)
+    if ($LiteralPath -like '*\WSMAN\Listener') { return $global:cleanupTest.listeners }
+    if ($LiteralPath -like '*\WSMAN\Service') { return $global:cleanupTest.case -ne 'absent' }
+    return $LiteralPath -like 'HKLM:*'
+}
 function Get-ItemProperty { return [pscustomobject]$global:cleanupTest.policy }
 function Remove-ItemProperty {
     param($LiteralPath, $Name)
@@ -114,17 +119,26 @@ function Remove-ItemProperty {
     $global:cleanupTest.policy.Remove($Name)
 }
 function Get-Service { if ($global:cleanupTest.case -ne 'absent') { [pscustomobject]@{ Name = 'WinRM' } } }
-function Set-Service {}
-function Start-Service {}
-function Stop-Service {}
-function Set-Item {}
-function Get-ChildItem { if ($global:cleanupTest.listeners) { 'listener' } }
+function Set-Service {
+    param($Name, $StartupType)
+    Assert ($Name -eq 'WinRM' -and $StartupType -eq 'Disabled') 'Cleanup must not enable WinRM.'
+    if ($global:cleanupTest.case -ne 'service') { $global:cleanupTest.startMode = $StartupType }
+}
+function Start-Service { throw 'Cleanup must not start WinRM.' }
+function Stop-Service { $global:cleanupTest.state = 'Stopped' }
+function Set-Item { throw 'WinRM firewall exception will not work on a Public network.' }
+function Set-ItemProperty {
+    param($LiteralPath, $Name, $Value, $Type)
+    Assert ($LiteralPath -like '*\WSMAN\Service' -and $Type -eq 'DWord') 'Unexpected WinRM registry write.'
+    $global:cleanupTest.settings[$Name] = $Value
+}
 function Remove-Item {
-    param([Parameter(ValueFromPipeline)] $InputObject, [switch] $Recurse, [switch] $Force)
-    process { if ($global:cleanupTest.case -ne 'listener') { $global:cleanupTest.listeners = $false } }
+    param($LiteralPath, [switch] $Recurse, [switch] $Force)
+    Assert ($LiteralPath -like '*\WSMAN\Listener') 'Unexpected listener cleanup path.'
+    if ($global:cleanupTest.case -ne 'listener') { $global:cleanupTest.listeners = $false }
 }
 function Get-CimInstance {
-    [pscustomobject]@{ State = 'Stopped'; StartMode = $(if ($global:cleanupTest.case -eq 'service') { 'Auto' } else { 'Disabled' }) }
+    [pscustomobject]@{ State = $global:cleanupTest.state; StartMode = $global:cleanupTest.startMode }
 }
 function Get-NetFirewallRule {
     if ($global:cleanupTest.firewall) { [pscustomobject]@{ DisplayName = 'WinRM-HTTP-In-5985' } }
@@ -139,10 +153,18 @@ function Get-LocalUser {
 function Disable-LocalUser { if ($global:cleanupTest.case -ne 'account') { $global:cleanupTest.enabled = $false } }
 try {
     foreach ($case in 'success', 'absent', 'listener', 'service', 'firewall', 'account', 'policy') {
-        $global:cleanupTest = @{ case = $case; listeners = $true; firewall = $true; enabled = $true; closed = 0; task = $true; policy = @{ AllowBasic = 1; AllowUnencryptedTraffic = 1; LocalAccountTokenFilterPolicy = 1 } }
+        $global:cleanupTest = @{
+            case = $case; listeners = ($case -ne 'absent'); firewall = $true; enabled = $true; closed = 0; task = $true
+            policy = @{ AllowBasic = 1; AllowUnencryptedTraffic = 1; LocalAccountTokenFilterPolicy = 1 }
+            settings = @{ auth_basic = 1; allow_unencrypted = 1 }; state = 'Running'; startMode = 'Auto'
+        }
         $action = { & (Join-Path $scripts 'post-install/Remove-BuildAccess.ps1') }
         switch ($case) {
-            'success' { & $action; & $action; Assert ($global:cleanupTest.policy.Count -eq 0 -and -not $global:cleanupTest.task) 'Temporary policy or network task remains.' }
+            'success' {
+                & $action; & $action
+                Assert ($global:cleanupTest.policy.Count -eq 0 -and -not $global:cleanupTest.task) 'Temporary policy or network task remains.'
+                Assert ($global:cleanupTest.settings.auth_basic -eq 0 -and $global:cleanupTest.settings.allow_unencrypted -eq 0) 'Insecure WinRM settings remain.'
+            }
             'absent' { & $action }
             'listener' { Expect-Failure $action 'listeners remain' }
             'service' { Expect-Failure $action 'not stopped and disabled' }
@@ -152,7 +174,8 @@ try {
         }
         Assert ($global:cleanupTest.closed -eq $(if ($case -eq 'success') { 2 } else { 1 })) 'Failure did not close the transcript.'
     }
-    $global:cleanupTest = @{ case = 'service'; listeners = $false; firewall = $false; enabled = $false; closed = 0; task = $false; policy = @{} }
+    $global:cleanupTest.case = 'service'
+    $global:cleanupTest.startMode = 'Auto'
     & (Join-Path $scripts 'post-install/Remove-BuildAccess.ps1') -ForWindowsSetup
     Assert ($LASTEXITCODE -eq 3) 'Setup failure must return 3, not reboot request codes 1 or 2.'
     $global:LASTEXITCODE = 0
