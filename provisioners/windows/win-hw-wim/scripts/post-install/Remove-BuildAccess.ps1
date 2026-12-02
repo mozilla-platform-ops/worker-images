@@ -106,18 +106,20 @@ try {
     }
     $service = Get-Service -ErrorAction Stop | Where-Object Name -eq 'WinRM'
     if ($service) {
-        # WSMan needs its service running to remove persisted listener settings.
-        Set-Service -Name WinRM -StartupType Manual
-        Start-Service -Name WinRM
-        Set-Item WSMan:\localhost\Service\Auth\Basic -Value $false
-        Set-Item WSMan:\localhost\Service\AllowUnencrypted -Value $false
-        Get-ChildItem WSMan:\localhost\Listener | Remove-Item -Recurse -Force
-        if (@(Get-ChildItem WSMan:\localhost\Listener).Count) { throw 'WinRM listeners remain.' }
-        Stop-Service -Name WinRM -Force
         Set-Service -Name WinRM -StartupType Disabled
+        Stop-Service -Name WinRM -Force
         $state = Get-CimInstance Win32_Service -Filter "Name='WinRM'"
         if ($state.State -ne 'Stopped' -or $state.StartMode -ne 'Disabled') { throw 'WinRM is not stopped and disabled.' }
     }
+    # The WSMan provider can try to configure a firewall exception on Public networks.
+    $wsman = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WSMAN'
+    if (Test-Path -LiteralPath "$wsman\Service") {
+        Set-ItemProperty -LiteralPath "$wsman\Service" -Name auth_basic -Value 0 -Type DWord
+        Set-ItemProperty -LiteralPath "$wsman\Service" -Name allow_unencrypted -Value 0 -Type DWord
+    }
+    $listeners = "$wsman\Listener"
+    if (Test-Path -LiteralPath $listeners) { Remove-Item -LiteralPath $listeners -Recurse -Force }
+    if (Test-Path -LiteralPath $listeners) { throw 'WinRM listeners remain.' }
     Get-NetFirewallRule | Where-Object DisplayName -eq 'WinRM-HTTP-In-5985' | Remove-NetFirewallRule
     if (@(Get-NetFirewallRule | Where-Object DisplayName -eq 'WinRM-HTTP-In-5985').Count) { throw 'Build firewall rule remains.' }
     $account = Get-LocalUser -ErrorAction Stop | Where-Object Name -eq 'packer'
