@@ -952,7 +952,6 @@ function Remove-ProvisioningSecrets {
 
     $winlogon = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
     Set-ItemProperty -Path $winlogon -Name AutoAdminLogon -Value '0' -ErrorAction Stop
-    # End Setup's Administrator sign-in before generic-worker configures its first task user.
     $existing = (Get-Item -LiteralPath $winlogon -ErrorAction Stop).GetValueNames()
     foreach ($name in 'DefaultPassword', 'DefaultUserName', 'DefaultDomainName', 'AutoLogonSID', 'AutoLogonCount') {
         if ($name -in $existing) {
