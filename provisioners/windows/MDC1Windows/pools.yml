@@ -82,7 +82,7 @@ pools:
     src_Organisation: "mozilla-platform-ops"
     src_Repository: "ronin_puppet"
     src_Branch: "relops-2699-gw-rollback"
-    hash: "8b4608f277a3b3b77d8a0279a6a3786abd4de40d"
+    hash: "a1b2c883"
     secret_date: "02-06-2026"
     domain_suffix: "wintest2.releng.mdc1.mozilla.com"
     nodes:
