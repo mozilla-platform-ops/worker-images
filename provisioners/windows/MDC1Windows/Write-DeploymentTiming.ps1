@@ -67,11 +67,14 @@ try {
         $clockPath = "$path.windows-clock"
         $trusted = [IO.File]::Exists($clockPath) -and [IO.File]::ReadAllText($clockPath) -eq 'True'
     }
+    $recordedElapsed = $null
+    if ($trusted -or $Event -eq 'os_deploy_start') { $recordedElapsed = [math]::Round($elapsed, 3) }
+    $clockStatus = if ($trusted) { 'valid' } else { 'unverified' }
     $record = [ordered]@{
         event = $Event
         utc = $Timestamp.UtcDateTime.ToString('o')
-        elapsed_seconds = if ($trusted -or $Event -eq 'os_deploy_start') { [math]::Round($elapsed, 3) }
-        clock_status = if ($trusted) { 'valid' } else { 'unverified' }
+        elapsed_seconds = $recordedElapsed
+        clock_status = $clockStatus
         deployment_id = $start.deployment_id
         node = $start.node
         pool = $start.pool

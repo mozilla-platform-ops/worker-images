@@ -19,6 +19,21 @@ $migration = $deployAst.Find({
 $dir = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()))
 try {
     $directory = $dir.FullName
+    $launcherAst = [System.Management.Automation.Language.Parser]::ParseFile(
+        (Join-Path $deployRoot 'Get-Bootstrap.ps1'), [ref]$null, [ref]$null)
+    $saveStart = $launcherAst.Find({
+        param($node)
+        $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Save-DeploymentBootstrapStart'
+    }, $false)
+    . ([scriptblock]::Create($saveStart.Extent.Text))
+    $timingScript = Join-Path $directory 'broken-writer.ps1'
+    Set-Content -LiteralPath $timingScript -Value '@{'
+    $timingWarnings = @(Save-DeploymentBootstrapStart ([datetimeoffset]::UtcNow) 3>&1)
+    if ($timingWarnings.Count -ne 1 -or $timingWarnings[0].ToString() -notmatch 'Could not record bootstrap launcher timing') {
+        throw 'A broken optional timing writer should produce a warning and allow bootstrap to continue.'
+    }
+    Remove-Item -LiteralPath $timingScript
+
     $source = Join-Path $directory 'old'
     $destination = Join-Path $directory 'persistent'
     $sourceResults = New-Item -ItemType Directory -Path (Join-Path $source 'results') -Force

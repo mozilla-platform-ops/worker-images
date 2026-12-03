@@ -72,8 +72,8 @@ function Write-Log {
 function Save-DeploymentBootstrapStart {
     param([datetimeoffset]$StartedUtc)
 
-    $timingScript = 'D:\deployment-timing\Write-DeploymentTiming.ps1'
-    if (Test-Path -LiteralPath $timingScript -PathType Leaf) {
+    try {
+        if (-not (Test-Path -LiteralPath $timingScript -PathType Leaf -ErrorAction Stop)) { return }
         $clockScript = 'D:\deployment-timing\Get-DeploymentUtc.ps1'
         $verified = $false
         if (Test-Path -LiteralPath $clockScript -PathType Leaf) {
@@ -84,6 +84,7 @@ function Save-DeploymentBootstrapStart {
         }
         & $timingScript -Event bootstrap_launcher_start -Timestamp $StartedUtc -ClockVerified $verified
     }
+    catch { Write-Warning "Could not record bootstrap launcher timing: $($_.Exception.Message)" }
 }
 
 function Set-PXE {

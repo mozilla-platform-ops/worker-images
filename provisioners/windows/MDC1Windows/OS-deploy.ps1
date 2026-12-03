@@ -19,8 +19,9 @@ function Write-DeploymentFunctionTiming {
 
     $elapsed = $deployTimer.Elapsed
     $startedElapsed = $elapsed - [timespan]::FromSeconds($DurationSeconds)
+    $event = if ($Start) { 'function_start' } else { 'function_end' }
     $timing = @{
-        Event = if ($Start) { 'function_start' } else { 'function_end' }
+        Event = $event
         ClockPhase = 'winpe'
         FunctionInvocationId = $InvocationId
         DurationSeconds = $DurationSeconds
@@ -40,9 +41,11 @@ function Write-DeploymentFunctionTiming {
 
 function Write-Timing {
     param([string]$Event, [string]$Since, [string]$Detail, [Nullable[double]]$DurationSeconds)
-    if (Test-Path -LiteralPath $timingScript -PathType Leaf) {
+    if (-not $timingReady) { return }
+    try {
         & $timingScript -Event $Event -Since $Since -Detail $Detail -ClockPhase winpe -Timestamp ($deployStartedUtc + $deployTimer.Elapsed) -DurationSeconds $DurationSeconds
     }
+    catch { Write-Warning "Could not record deployment timing for '$Event': $($_.Exception.Message)" }
 }
 
 function Copy-LegacyFleetbenchResults {
@@ -1135,6 +1138,9 @@ try {
     # Stage the writer from the same pinned revision as the other deploy scripts.
     $download = Join-Path 'X:\working' 'Write-DeploymentTiming.ps1'
     Invoke-WebRequest -UseBasicParsing -Uri "$deployAssets/Write-DeploymentTiming.ps1" -OutFile $download -TimeoutSec 5 -ErrorAction Stop
+    $timingParseErrors = $null
+    [void][System.Management.Automation.Language.Parser]::ParseFile($download, [ref]$null, [ref]$timingParseErrors)
+    if ($timingParseErrors.Count) { throw ($timingParseErrors[0].Message) }
     Copy-Item -LiteralPath $download -Destination $timingScript -Force -ErrorAction Stop
     $clockVerified = $false
     try {
@@ -1296,7 +1302,7 @@ $content2 = (Get-Content -Path $unattend -Raw).
 $unattendXml = New-Object System.Xml.XmlDocument
 $unattendXml.PreserveWhitespace = $true
 $unattendXml.LoadXml($content2)
-if ((Test-Path -LiteralPath $setup) -and (Test-Path -LiteralPath $timingScript -PathType Leaf)) {
+if ((Test-Path -LiteralPath $setup) -and $timingReady) {
     $runSync = $unattendXml.SelectSingleNode("//*[local-name()='settings' and @pass='specialize']//*[local-name()='RunSynchronous']")
     $firstCommand = $runSync.SelectSingleNode("*[local-name()='RunSynchronousCommand'][1]")
     $timingCommand = $firstCommand.CloneNode($true)

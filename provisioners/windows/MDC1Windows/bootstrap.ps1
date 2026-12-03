@@ -23,9 +23,18 @@ if ($worker_images_revision -and $worker_images_revision -notmatch '^[0-9a-fA-F]
 }
 
 $timingScript = 'D:\deployment-timing\Write-DeploymentTiming.ps1'
-if (Test-Path -LiteralPath $timingScript -PathType Leaf) {
-    & $timingScript -Event bootstrap_start -Timestamp $bootstrapStartedUtc -Since bootstrap_launcher_start
+function Write-BootstrapTiming {
+    param([string]$Event, [string]$Since, [datetimeoffset]$Timestamp, [Nullable[double]]$DurationSeconds)
+
+    try {
+        if (Test-Path -LiteralPath $timingScript -PathType Leaf -ErrorAction Stop) {
+            & $timingScript -Event $Event -Since $Since -Timestamp $Timestamp -DurationSeconds $DurationSeconds
+        }
+    }
+    catch { Write-Warning "Could not record bootstrap timing for '$Event': $($_.Exception.Message)" }
 }
+
+Write-BootstrapTiming bootstrap_start bootstrap_launcher_start $bootstrapStartedUtc
 
 function Write-DeploymentFunctionTiming {
     param([string]$Name, [datetimeoffset]$StartedUtc, [guid]$InvocationId, [switch]$Start, [Nullable[double]]$DurationSeconds)
@@ -1213,9 +1222,7 @@ function Run-Ronin-Run {
                     Remove-ProvisioningSecrets
                     Set-ItemProperty -Path "HKLM:\SOFTWARE\Mozilla\ronin_puppet" -Name 'bootstrap_stage' -Value 'complete'
                     Start-sleep -Seconds 120
-                    if (Test-Path -LiteralPath $timingScript -PathType Leaf) {
-                        & $timingScript -Event bootstrap_end -Since bootstrap_start -DurationSeconds $bootstrapTimer.Elapsed.TotalSeconds
-                    }
+                    Write-BootstrapTiming bootstrap_end bootstrap_start ([datetimeoffset]::UtcNow) $bootstrapTimer.Elapsed.TotalSeconds
                     Restart-Computer -Confirm:$false -Force
                 }
                 1 {
@@ -1244,9 +1251,7 @@ function Run-Ronin-Run {
                     Set-ItemProperty -Path "HKLM:\SOFTWARE\Mozilla\ronin_puppet" -name last_run_exit -value $puppet_exit
                     Remove-ProvisioningSecrets
                     Set-ItemProperty -Path "HKLM:\SOFTWARE\Mozilla\ronin_puppet" -Name 'bootstrap_stage' -Value 'complete'
-                    if (Test-Path -LiteralPath $timingScript -PathType Leaf) {
-                        & $timingScript -Event bootstrap_end -Since bootstrap_start -DurationSeconds $bootstrapTimer.Elapsed.TotalSeconds
-                    }
+                    Write-BootstrapTiming bootstrap_end bootstrap_start ([datetimeoffset]::UtcNow) $bootstrapTimer.Elapsed.TotalSeconds
                     Restart-Computer -Confirm:$false -Force
                 }
                 4 {

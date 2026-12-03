@@ -123,6 +123,7 @@ function Test-DeployMode {
     [xml]$unattendXml = $answerFile
     # The Setup-media hook must coexist with the recovery command.
     $setup = $timingScript = Join-Path $deployRoot 'Write-DeploymentTiming.ps1'
+    $timingReady = $true
     function Test-Path { param($LiteralPath) return $LiteralPath -eq $timingScript }
     . ([scriptblock]::Create($answerFileTiming.Extent.Text))
     if ($bootstrapSkipReason) {
