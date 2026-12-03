@@ -208,6 +208,12 @@ $flow = $getBootstrap.EndBlock.Statements | Where-Object {
 }
 if ($flow.Count -ne 1) { throw 'Bootstrap execution flow not found.' }
 $flowScript = [scriptblock]::Create($flow.Extent.Text)
+$bootstrapStartUtc = '2026-12-02T21:13:00Z'
+function Save-DeploymentBootstrapStart {
+    param($StartedUtc)
+    if ($StartedUtc -ne $bootstrapStartUtc) { throw 'Invalid launcher start time.' }
+    $script:timingWrites++
+}
 function Test-ConnectionUntilOnline { $script:prerequisites++; if ($script:prerequisiteFails) { throw 'network failed' } }
 function Set-SSH { $script:sshCalls++; if ($script:sshFails) { throw 'SSH failed' } }
 function Get-LocalUser { [pscustomobject]@{ SID = [pscustomobject]@{ Value = 'S-1-5-21-1-2-3-500' } } }
@@ -245,6 +251,7 @@ foreach ($case in @(
     $script:adminPasswordSet = 0; $script:adminEnabled = 0
     $script:lockAvailable = $case.lock; $script:stage = $case.stage; $script:commandLine = $case.command
     $script:prerequisiteFails = $case.prerequisiteFails; $script:missingBootstrap = $case.missingBootstrap; $script:prerequisites = 0
+    $script:timingWrites = 0
     $script:released = 0; $script:disposed = 0; $script:filesAvailable = $true
     $script:events = @(); $script:errorLogFails = $case.logFails
     $script:startFails = $false; $script:processExit = 0; $ownsMutex = $false
@@ -254,7 +261,7 @@ foreach ($case in @(
     $bootstrapMutex | Add-Member ScriptMethod Dispose { $script:disposed++ }
     $failed = $false
     try { & $flowScript } catch { $failed = $true; $failure = $_ }
-    if ($failed -ne $case.fails -or $script:prerequisites -ne $case.calls -or
+    if ($failed -ne $case.fails -or $script:prerequisites -ne $case.calls -or $script:timingWrites -ne $case.calls -or
         $script:released -ne [int]$case.lock -or $script:disposed -ne 1 -or
         $script:launches -ne [int]$case.launches -or $script:sshCalls -ne [int]$case.ssh -or
         $script:removed -ne [int]$case.removed) {
