@@ -349,6 +349,18 @@ function Write-Log {
     }
 }
 
+function Publish-DeploymentTiming {
+    param([string]$Path = 'D:\scripts\deploy-timing.json')
+
+    try {
+        if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return }
+        $timing = Get-Content -LiteralPath $Path -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+        if (-not $timing.deployment_id) { throw 'Missing deployment ID.' }
+        Write-Log -Message ('DeployTiming :: {0}' -f ($timing | ConvertTo-Json -Compress))
+    }
+    catch { Write-Warning 'Could not publish deployment timing.' }
+}
+
 function Set-SSH {
     [CmdletBinding()]
     param (
@@ -1282,6 +1294,8 @@ If ($stage -ne 'complete') {
         git_version = $git_version
     }
     Get-PreRequ @preReq
+    # Forward the saved WinPE timestamps after NXLog starts.
+    Publish-DeploymentTiming
     ## RELOPS-2487: temporarily disabled while we test a PXE boot with the KVM display
     ## disconnected (isolating whether the Raritan CIM EDID drives the display result).
     ## Re-enable once we resume on-host driver installs. Install-Drivers is idempotent/best-effort.

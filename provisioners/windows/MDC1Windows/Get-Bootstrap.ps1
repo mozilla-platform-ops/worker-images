@@ -1,4 +1,5 @@
 $ErrorActionPreference = 'Stop'
+$bootstrapStartUtc = [DateTime]::UtcNow.ToString('o')
 $worker_images_revision = 'WIRevisionPlaceholder'
 $bootstrapSkipReason = ''
 if ($worker_images_revision -notmatch '^[0-9a-fA-F]{40}$') {
@@ -42,6 +43,20 @@ function Write-Log {
         $fc = @{ 'Information' = 'White'; 'Error' = 'Red'; 'Warning' = 'DarkYellow'; 'SuccessAudit' = 'DarkGray' }[$entryType]
         Write-Host  -object $message -ForegroundColor $fc
     }
+}
+
+function Save-DeploymentBootstrapStart {
+    param([string]$StartedUtc, [string]$Path = 'D:\scripts\deploy-timing.json')
+
+    try {
+        if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return }
+        $timing = Get-Content -LiteralPath $Path -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+        if (-not $timing.bootstrap_start_utc) {
+            $timing | Add-Member -NotePropertyName bootstrap_start_utc -NotePropertyValue $StartedUtc
+            $timing | ConvertTo-Json -Compress | Set-Content -LiteralPath $Path -Encoding UTF8 -ErrorAction Stop
+        }
+    }
+    catch { Write-Warning 'Could not record bootstrap start in deployment timing.' }
 }
 
 function Set-PXE {
@@ -371,6 +386,7 @@ try {
     }
     if ($running) { Write-Log -message ('{0} :: bootstrap already running.' -f $MyInvocation.MyCommand.Name) -severity 'DEBUG'; return }
 
+    Save-DeploymentBootstrapStart $bootstrapStartUtc
     Write-Log -message ('{0} :: begin - {1:o}' -f $MyInvocation.MyCommand.Name, (Get-Date).ToUniversalTime()) -severity 'DEBUG'
 
     # Wait until internet works

@@ -7,6 +7,20 @@ param(
     [string]$RecoveryPool
 
 )
+$deployTiming = [ordered]@{
+    deployment_id = [guid]::NewGuid().ToString()
+    winpe_start_utc = [DateTime]::UtcNow.ToString('o')
+}
+
+function Save-DeploymentTiming {
+    param($Timing, [string]$Path = 'D:\scripts\deploy-timing.json')
+
+    try {
+        $Timing | ConvertTo-Json -Compress | Set-Content -LiteralPath $Path -Encoding UTF8 -ErrorAction Stop
+    }
+    catch { Write-Warning 'Could not save deployment timing.' }
+}
+
 function Deploy-OS-Dev {
     param (
         [string]$branch,
@@ -945,7 +959,9 @@ $local_app = $local_install + "applications"
 # while preserving fleetbench history.)
 $needWim = Join-Path $OS_files "$neededImage.wim"
 $needWimHash = "$needWim.sha256"
+$deployTiming.media_cache_hit = $true
 if ((!(Test-Path $setup)) -and ((!(Test-Path $needWim)) -or (!(Test-Path $needWimHash)))) {
+    $deployTiming.media_cache_hit = $false
     Write-Host "Install files wrong or missing."
     Write-Host "Will resync files."
     if ((Get-ChildItem -Path $local_install -Force).Count -gt 0) {
@@ -964,7 +980,9 @@ if ((!(Test-Path $setup)) -and ((!(Test-Path $needWim)) -or (!(Test-Path $needWi
     New-Item -ItemType Directory $local_yaml_dir  | Out-Null
 
     Write-host "Copying $source_install to $local_install"
+    $deployTiming.media_copy_start_utc = [DateTime]::UtcNow.ToString('o')
     Copy-Item -Path $source_install -Destination $local_install -Recurse -Force
+    $deployTiming.media_copy_end_utc = [DateTime]::UtcNow.ToString('o')
     Write-host "Copying $source_scripts to $local_scripts"
     Copy-Item -Path $source_scripts $local_scripts -Recurse -Force
     Write-host "Copying $source_app\* to $local_app"
@@ -1050,6 +1068,9 @@ Copy-Item -Path pools.yml $local_yaml -Force -ErrorAction Stop
 
 Set-Location -Path $OS_files
 Write-Host "Initializing OS installation."
+$deployTiming.node = $shortname
+$deployTiming.pool = $WorkerPool
+$deployTiming.image = $neededImage
 
 if (Test-Path $setup) {
     if (Get-ChildItem -Path C:\ -Force) {
@@ -1062,6 +1083,9 @@ if (Test-Path $setup) {
     Copy-Item -LiteralPath $cleanupScript -Destination $cleanupDestination -Force -ErrorAction Stop
     Write-Host Running: Start-Process -FilePath $setup -ArgumentList "/unattend:$unattend"
     Write-Host (Get-DeploySendoff)
+    $deployTiming.install_method = 'setup'
+    $deployTiming.install_start_utc = [DateTime]::UtcNow.ToString('o')
+    Save-DeploymentTiming $deployTiming
     Start-Process -FilePath $setup -ArgumentList "/unattend:$unattend"
 }
 else {
@@ -1102,8 +1126,12 @@ else {
     Format-Volume -DriveLetter C -FileSystem NTFS -Force -Confirm:$false -ErrorAction Stop | Out-Null
 
     Write-Host "== DISM /Apply-Image '$wim' (index 1) -> $winVol\ =="
+    $deployTiming.install_method = 'dism'
+    $deployTiming.install_start_utc = [DateTime]::UtcNow.ToString('o')
+    Save-DeploymentTiming $deployTiming
     dism.exe /Apply-Image /ImageFile:"$wim" /Index:1 /ApplyDir:"$winVol\"
     if ($LASTEXITCODE -ne 0) { throw "DISM /Apply-Image failed rc=$LASTEXITCODE" }
+    $deployTiming.image_applied_utc = [DateTime]::UtcNow.ToString('o')
 
     ## --- Deterministically set the node name in the OFFLINE image registry ---
     ## Do it HERE in WinPE (before the OS ever boots) so the very first boot already comes up
@@ -1240,5 +1268,7 @@ exit /b 0
 
     Write-Host "Baked WIM applied. Rebooting into the deployed OS. $(Get-DeploySendoff)"
     Start-Sleep -Seconds 5
+    $deployTiming.winpe_reboot_utc = [DateTime]::UtcNow.ToString('o')
+    Save-DeploymentTiming $deployTiming
     wpeutil reboot
 }
