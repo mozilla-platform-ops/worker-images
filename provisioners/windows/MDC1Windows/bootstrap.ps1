@@ -24,11 +24,11 @@ if ($worker_images_revision -and $worker_images_revision -notmatch '^[0-9a-fA-F]
 
 $timingScript = 'D:\deployment-timing\Write-DeploymentTiming.ps1'
 function Write-BootstrapTiming {
-    param([string]$Event, [string]$Since, [datetimeoffset]$Timestamp, [Nullable[double]]$DurationSeconds)
+    param([string]$Event, [string]$Since, [datetimeoffset]$Timestamp, [Nullable[double]]$DurationSeconds, [string]$Detail)
 
     try {
         if (Test-Path -LiteralPath $timingScript -PathType Leaf -ErrorAction Stop) {
-            & $timingScript -Event $Event -Since $Since -Timestamp $Timestamp -DurationSeconds $DurationSeconds
+            & $timingScript -Event $Event -Since $Since -Timestamp $Timestamp -DurationSeconds $DurationSeconds -Detail $Detail
         }
     }
     catch { Write-Warning "Could not record bootstrap timing for '$Event': $($_.Exception.Message)" }
@@ -1208,8 +1208,25 @@ function Run-Ronin-Run {
 
             $logDate = $(get-date -format yyyyMMdd-HHmm)
 
+            $puppetApplyOptions = @(
+                '--onetime', '--verbose', '--no-daemonize', '--no-usecacheonfailure',
+                '--detailed-exitcodes', '--no-splay', '--modulepath=modules;r10k_modules',
+                '--hiera_config=hiera.yaml'
+            )
+            $earlyManifest = 'provisioners\windows\early_observability.pp'
+            if ($worker_pool_id -eq 'win11-64-24h2-hw-perf-debug' -and (Test-Path -LiteralPath $earlyManifest -PathType Leaf)) {
+                $earlyTimer = [Diagnostics.Stopwatch]::StartNew()
+                Write-BootstrapTiming early_observability_start '' ([datetimeoffset]::UtcNow)
+                puppet apply $earlyManifest @puppetApplyOptions --logdest "$logdir\$logdate-early-observability-puppet.json"
+                $earlyExit = $LASTEXITCODE
+                Write-BootstrapTiming early_observability_end early_observability_start ([datetimeoffset]::UtcNow) $earlyTimer.Elapsed.TotalSeconds -Detail "Puppet exit $earlyExit"
+                if ($earlyExit -notin 0, 2) {
+                    Write-Log -Message "Early observability Puppet apply exited with $earlyExit. The full apply will retry the monitoring configuration." -severity 'WARN'
+                }
+            }
+
             Write-Log -Message ('{0} :: Running Puppet' -f $($MyInvocation.MyCommand.Name)) -severity 'DEBUG'
-            puppet apply manifests\nodes.pp --onetime --verbose --no-daemonize --no-usecacheonfailure --detailed-exitcodes --no-splay --modulepath=modules`;r10k_modules --hiera_config=hiera.yaml --logdest $env:systemdrive\logs\$($logdate)-bootstrap-puppet.json
+            puppet apply manifests\nodes.pp @puppetApplyOptions --logdest "$logdir\$logdate-bootstrap-puppet.json"
             [int]$puppet_exit = $LastExitCode
             Write-Log -Message ('{0} :: Puppet error code {1}' -f $($MyInvocation.MyCommand.Name), $puppet_exit) -severity 'DEBUG'
 
