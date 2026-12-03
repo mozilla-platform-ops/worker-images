@@ -1,16 +1,45 @@
 $ErrorActionPreference = 'Stop'
 $deployRoot = Join-Path (Split-Path -Parent $PSScriptRoot) 'provisioners/windows/MDC1Windows'
 $writer = Join-Path $deployRoot 'Write-DeploymentTiming.ps1'
-foreach ($script in 'OS-deploy.ps1', 'Get-Bootstrap.ps1', 'bootstrap.ps1', 'Write-DeploymentTiming.ps1') {
+foreach ($script in 'OS-deploy.ps1', 'Get-Bootstrap.ps1', 'bootstrap.ps1', 'Write-DeploymentTiming.ps1', 'Get-DeploymentUtc.ps1') {
     $errors = $null
     [void][System.Management.Automation.Language.Parser]::ParseFile(
         (Join-Path $deployRoot $script), [ref]$null, [ref]$errors)
     if ($errors.Count) { throw ($errors | Out-String) }
 }
 
+$deployAst = [System.Management.Automation.Language.Parser]::ParseFile(
+    (Join-Path $deployRoot 'OS-deploy.ps1'), [ref]$null, [ref]$null)
+$migration = $deployAst.Find({
+    param($node)
+    $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Copy-LegacyFleetbenchResults'
+}, $false)
+. ([scriptblock]::Create($migration.Extent.Text))
+
 $dir = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()))
 try {
     $directory = $dir.FullName
+    $source = Join-Path $directory 'old'
+    $destination = Join-Path $directory 'persistent'
+    $sourceResults = New-Item -ItemType Directory -Path (Join-Path $source 'results') -Force
+    $resultName = '2026-12-02T21-00-00Z_nuc13-154_cpu.json'
+    $sourceResult = Join-Path $sourceResults.FullName $resultName
+    Set-Content -LiteralPath $sourceResult -Value '{"sample":1}'
+    (Get-Item -LiteralPath $sourceResult).LastWriteTimeUtc = [datetime]'2026-12-02T21:00:00Z'
+    Set-Content -LiteralPath (Join-Path $sourceResults.FullName '2026-12-02T21-00-00Z_other_cpu.json') -Value '{}'
+    Set-Content -LiteralPath (Join-Path $sourceResults.FullName '2026-12-02T22-00-00Z_nuc13-154_cpu.json') -Value 'partial'
+    Copy-LegacyFleetbenchResults -Source $source -Destination $destination -Node nuc13-154
+    $migrated = @(Get-ChildItem -LiteralPath (Join-Path $destination 'results') -File)
+    if ($migrated.Count -ne 1 -or $migrated[0].Name -ne $resultName -or
+        $migrated[0].LastWriteTimeUtc -ne (Get-Item -LiteralPath $sourceResult).LastWriteTimeUtc) {
+        throw 'Fleetbench migration lost the result age or copied an unrelated/partial result.'
+    }
+    Set-Content -LiteralPath $sourceResult -Value '{"sample":2}'
+    Copy-LegacyFleetbenchResults -Source $source -Destination $destination -Node nuc13-154
+    if ((Get-Content -LiteralPath $migrated[0].FullName -Raw | ConvertFrom-Json).sample -ne 1) {
+        throw 'Fleetbench migration overwrote existing history.'
+    }
+    Remove-Item -LiteralPath $source, $destination -Recurse -Force
     $deployStart = [datetimeoffset]'2026-12-02T21:00:00Z'
     & $writer -Directory $directory -Event bootstrap_start
     if (Get-ChildItem -LiteralPath $directory) { throw 'A legacy install must not create a timeline.' }
@@ -73,6 +102,21 @@ try {
         $benchmark = $rows | Where-Object event -eq fleetbench_end | Select-Object -Last 1
         if ($cacheHit -and ($copy -or $benchmark)) { throw 'Skipped steps left events in the new deployment.' }
         if (-not $cacheHit -and ($copy.duration_seconds -ne 60 -or $benchmark.duration_seconds -ne 900)) { throw 'Wrong optional step duration.' }
+        Rename-Item -LiteralPath $path -NewName "$id.jsonl.archived"
+    }
+
+    foreach ($windowsClockVerified in $false, $true) {
+        $id = [guid]::NewGuid()
+        $path = Join-Path $directory "$id.jsonl"
+        & $writer -Directory $directory -Event os_deploy_start -Timestamp $deployStart -DeploymentId $id -ClockPhase winpe -ClockVerified $true
+        & $writer -Directory $directory -Event winpe_reboot -Timestamp $deployStart.AddSeconds(90) -ClockPhase winpe
+        $windowsStart = if ($windowsClockVerified) { $deployStart.AddSeconds(120) } else { $deployStart.AddHours(8) }
+        & $writer -Directory $directory -Event bootstrap_launcher_start -Timestamp $windowsStart -ClockVerified $windowsClockVerified
+        & $writer -Directory $directory -Event bootstrap_end -Timestamp $windowsStart.AddSeconds(10) -Since bootstrap_launcher_start -DurationSeconds 6
+        $last = Get-Content -LiteralPath $path -Tail 1 | ConvertFrom-Json
+        if ($last.duration_seconds -ne 6) { throw 'The measured duration was replaced by wall time.' }
+        if ($windowsClockVerified -and ($last.elapsed_seconds -ne 130 -or $last.clock_status -ne 'valid')) { throw 'Verified cross-boot total is incorrect.' }
+        if (-not $windowsClockVerified -and ($null -ne $last.elapsed_seconds -or $last.clock_status -ne 'unverified')) { throw 'A skewed Windows clock emitted a cross-boot total.' }
         Rename-Item -LiteralPath $path -NewName "$id.jsonl.archived"
     }
 

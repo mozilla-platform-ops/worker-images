@@ -45,6 +45,17 @@ duration. Function parameters and output stay out of the timeline. WinPE
 buffers events until it can write to D:. A reboot or interruption can leave
 a start event without an end event.
 
+WinPE queries the MDC1 NTP peer and uses a stopwatch to reconstruct the
+OS-deploy entry time and buffer timestamps recorded before the query.
+Windows checks the same peer at bootstrap and at Generic Worker startup.
+When reference time cannot be verified, the log flags the clock and leaves
+the cross-boot total empty. Stopwatch durations remain available for
+same-boot work.
+
+On perf-debug, WinPE preserves existing Fleetbench result envelopes from the
+previous Windows installation before replacing C:. Ronin keeps subsequent
+results on D: and reuses them for 72 hours.
+
 Search Papertrail for `DeployTiming` and filter by `deployment_id` to follow
 one run. During Puppet bootstrap, Ronin brings up NSClient++ for monitoring
 and configures NXLog to read the entire active timeline from D: and forward

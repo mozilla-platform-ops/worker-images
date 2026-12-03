@@ -9,13 +9,13 @@ if ($worker_images_revision -notmatch '^[0-9a-fA-F]{40}$') {
 $timingScript = 'D:\deployment-timing\Write-DeploymentTiming.ps1'
 
 function Write-DeploymentFunctionTiming {
-    param([string]$Name, [datetimeoffset]$StartedUtc, [guid]$InvocationId, [switch]$Start)
+    param([string]$Name, [datetimeoffset]$StartedUtc, [guid]$InvocationId, [switch]$Start, [Nullable[double]]$DurationSeconds)
 
     $event = if ($Start) { 'function_start' } else { 'function_end' }
     $timestamp = if ($Start) { $StartedUtc } else { [datetimeoffset]::UtcNow }
     try {
         if (Test-Path -LiteralPath $timingScript -PathType Leaf -ErrorAction Stop) {
-            & $timingScript -Event $event -Timestamp $timestamp -FunctionInvocationId $InvocationId -FunctionName $Name -FunctionScript 'Get-Bootstrap.ps1' -FunctionStartedUtc $StartedUtc
+            & $timingScript -Event $event -Timestamp $timestamp -FunctionInvocationId $InvocationId -FunctionName $Name -FunctionScript 'Get-Bootstrap.ps1' -FunctionStartedUtc $StartedUtc -DurationSeconds $DurationSeconds
         }
     }
     catch { Write-Warning "Could not write function timing for '$Name': $($_.Exception.Message)" }
@@ -29,6 +29,7 @@ function Write-Log {
         [string] $logName = 'Application'
     )
     $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionTimer = [Diagnostics.Stopwatch]::StartNew()
     $functionInvocationId = [guid]::NewGuid()
     if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
     try {
@@ -64,7 +65,7 @@ function Write-Log {
         }
     }
     finally {
-        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -DurationSeconds $functionTimer.Elapsed.TotalSeconds }
     }
 }
 
@@ -73,12 +74,21 @@ function Save-DeploymentBootstrapStart {
 
     $timingScript = 'D:\deployment-timing\Write-DeploymentTiming.ps1'
     if (Test-Path -LiteralPath $timingScript -PathType Leaf) {
-        & $timingScript -Event bootstrap_launcher_start -Timestamp $StartedUtc
+        $clockScript = 'D:\deployment-timing\Get-DeploymentUtc.ps1'
+        $verified = $false
+        if (Test-Path -LiteralPath $clockScript -PathType Leaf) {
+            $reference = & $clockScript
+            if ($reference) {
+                $verified = [math]::Abs(([datetimeoffset]::UtcNow - $reference).TotalSeconds) -le 5
+            }
+        }
+        & $timingScript -Event bootstrap_launcher_start -Timestamp $StartedUtc -ClockVerified $verified
     }
 }
 
 function Set-PXE {
     $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionTimer = [Diagnostics.Stopwatch]::StartNew()
     $functionInvocationId = [guid]::NewGuid()
     if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
     try {
@@ -91,7 +101,7 @@ function Set-PXE {
         Restart-Computer -Force
     }
     finally {
-        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -DurationSeconds $functionTimer.Elapsed.TotalSeconds }
     }
 }
 
@@ -102,6 +112,7 @@ function Test-ConnectionUntilOnline {
         [int]$TotalTime = 120
     )
     $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionTimer = [Diagnostics.Stopwatch]::StartNew()
     $functionInvocationId = [guid]::NewGuid()
     if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
     try {
@@ -120,7 +131,7 @@ function Test-ConnectionUntilOnline {
         throw "Connection timeout."
     }
     finally {
-        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -DurationSeconds $functionTimer.Elapsed.TotalSeconds }
     }
 }
 
@@ -130,6 +141,7 @@ function Invoke-DownloadWithRetry {
         [Alias("Destination")] [string] $Path
     )
     $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionTimer = [Diagnostics.Stopwatch]::StartNew()
     $functionInvocationId = [guid]::NewGuid()
     if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
     try {
@@ -175,24 +187,26 @@ function Invoke-DownloadWithRetry {
         return $Path
     }
     finally {
-        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -DurationSeconds $functionTimer.Elapsed.TotalSeconds }
     }
 }
 
 function Get-WinDisplayVersion {
     $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionTimer = [Diagnostics.Stopwatch]::StartNew()
     $functionInvocationId = [guid]::NewGuid()
     if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
     try {
         (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').DisplayVersion
     }
     finally {
-        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -DurationSeconds $functionTimer.Elapsed.TotalSeconds }
     }
 }
 
 function Set-SSH {
     $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionTimer = [Diagnostics.Stopwatch]::StartNew()
     $functionInvocationId = [guid]::NewGuid()
     if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
     try {
@@ -243,7 +257,7 @@ Match Group administrators
         Start-Service -Name sshd
     }
     finally {
-        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -DurationSeconds $functionTimer.Elapsed.TotalSeconds }
     }
 }
 
@@ -255,6 +269,7 @@ function Set-WinRM {
     )
 
     $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionTimer = [Diagnostics.Stopwatch]::StartNew()
     $functionInvocationId = [guid]::NewGuid()
     if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
     try {
@@ -341,13 +356,14 @@ function Set-WinRM {
         return $false
     }
     finally {
-        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -DurationSeconds $functionTimer.Elapsed.TotalSeconds }
     }
 }
 
 function Set-PXEWin10 {
     begin {
         $functionStartedUtc = [datetimeoffset]::UtcNow
+        $functionTimer = [Diagnostics.Stopwatch]::StartNew()
         $functionInvocationId = [guid]::NewGuid()
         if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
         Write-Log -message ('{0} :: begin - {1:o}' -f $MyInvocation.MyCommand.Name, (Get-Date).ToUniversalTime()) -severity 'DEBUG'
@@ -374,7 +390,7 @@ function Set-PXEWin10 {
             }
         }
         catch {
-            if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+            if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -DurationSeconds $functionTimer.Elapsed.TotalSeconds }
             throw
         }
     }
@@ -383,7 +399,7 @@ function Set-PXEWin10 {
             Write-Log -message ('{0} :: end - {1:o}' -f $MyInvocation.MyCommand.Name, (Get-Date).ToUniversalTime()) -severity 'DEBUG'
         }
         finally {
-            if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+            if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -DurationSeconds $functionTimer.Elapsed.TotalSeconds }
         }
     }
 }
@@ -395,6 +411,7 @@ function Invoke-DownloadWithRetryGithub {
         [string] $PAT
     )
     $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionTimer = [Diagnostics.Stopwatch]::StartNew()
     $functionInvocationId = [guid]::NewGuid()
     if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
     try {
@@ -439,7 +456,7 @@ function Invoke-DownloadWithRetryGithub {
         return $Path
     }
     finally {
-        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -DurationSeconds $functionTimer.Elapsed.TotalSeconds }
     }
 }
 

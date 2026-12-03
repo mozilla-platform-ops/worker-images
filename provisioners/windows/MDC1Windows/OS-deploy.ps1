@@ -8,37 +8,83 @@ param(
 
 )
 $deployStartedUtc = [datetimeoffset]::UtcNow
+$deployTimer = [Diagnostics.Stopwatch]::StartNew()
 $timingDirectory = 'D:\deployment-timing'
 $timingScript = 'D:\deployment-timing\Write-DeploymentTiming.ps1'
 $pendingFunctionTimings = [System.Collections.Generic.List[hashtable]]::new()
 $timingReady = $false
 
 function Write-DeploymentFunctionTiming {
-    param([string]$Name, [datetimeoffset]$StartedUtc, [guid]$InvocationId, [switch]$Start)
+    param([string]$Name, [datetimeoffset]$StartedUtc, [guid]$InvocationId, [switch]$Start, [Nullable[double]]$DurationSeconds)
 
-    $event = if ($Start) { 'function_start' } else { 'function_end' }
-    $timestamp = if ($Start) { $StartedUtc } else { [datetimeoffset]::UtcNow }
+    $elapsed = $deployTimer.Elapsed
+    $startedElapsed = $elapsed - [timespan]::FromSeconds($DurationSeconds)
     $timing = @{
-        Event = $event
-        Timestamp = $timestamp
+        Event = if ($Start) { 'function_start' } else { 'function_end' }
+        ClockPhase = 'winpe'
         FunctionInvocationId = $InvocationId
+        DurationSeconds = $DurationSeconds
         FunctionName = $Name
         FunctionScript = 'OS-deploy.ps1'
-        FunctionStartedUtc = $StartedUtc
     }
     if ($timingReady) {
+        $timing.Timestamp = $deployStartedUtc + $elapsed
+        $timing.FunctionStartedUtc = $deployStartedUtc + $startedElapsed
         try { & $timingScript @timing }
         catch { Write-Warning "Could not write function timing for '$Name': $($_.Exception.Message)" }
     }
     else {
-        $pendingFunctionTimings.Add($timing)
+        $pendingFunctionTimings.Add(@{ Timing = $timing; Elapsed = $elapsed; StartedElapsed = $startedElapsed })
     }
 }
 
 function Write-Timing {
-    param([string]$Event, [string]$Since, [string]$Detail)
+    param([string]$Event, [string]$Since, [string]$Detail, [Nullable[double]]$DurationSeconds)
     if (Test-Path -LiteralPath $timingScript -PathType Leaf) {
-        & $timingScript -Event $Event -Since $Since -Detail $Detail
+        & $timingScript -Event $Event -Since $Since -Detail $Detail -ClockPhase winpe -Timestamp ($deployStartedUtc + $deployTimer.Elapsed) -DurationSeconds $DurationSeconds
+    }
+}
+
+function Copy-LegacyFleetbenchResults {
+    param(
+        [string]$Source = 'C:\fleetbench',
+        [string]$Destination = 'D:\fleetbench',
+        [string]$Node
+    )
+    $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionTimer = [Diagnostics.Stopwatch]::StartNew()
+    $functionInvocationId = [guid]::NewGuid()
+    if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
+    try {
+        $sourceResults = Join-Path $Source 'results'
+        if (-not (Test-Path -LiteralPath $sourceResults -PathType Container)) { return }
+        $destinationResults = Join-Path $Destination 'results'
+        foreach ($path in $Source, $sourceResults, $Destination, $destinationResults) {
+            $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+            if ($item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                throw "Fleetbench directory is a reparse point: $path"
+            }
+        }
+
+        $pattern = '^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z_' + [regex]::Escape($Node) + '_cpu\.json$'
+        foreach ($result in (Get-ChildItem -LiteralPath $sourceResults -Filter '*.json' -File -ErrorAction Stop)) {
+            if (($result.Name -notmatch $pattern -and $result.Name -ne 'fleetbench_status.json') -or
+                ($result.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
+            $target = Join-Path $destinationResults $result.Name
+            if (Test-Path -LiteralPath $target) { continue }
+
+            try { $null = Get-Content -LiteralPath $result.FullName -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
+            catch { continue }
+            New-Item -ItemType Directory -Path $destinationResults -Force -ErrorAction Stop | Out-Null
+            $temporary = Join-Path $destinationResults ("$([guid]::NewGuid()).partial")
+            Copy-Item -LiteralPath $result.FullName -Destination $temporary -ErrorAction Stop
+            [IO.File]::SetLastWriteTimeUtc($temporary, $result.LastWriteTimeUtc)
+            Move-Item -LiteralPath $temporary -Destination $target -ErrorAction Stop
+        }
+    }
+    catch { Write-Warning "Could not preserve legacy Fleetbench history: $($_.Exception.Message)" }
+    finally {
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -DurationSeconds $functionTimer.Elapsed.TotalSeconds }
     }
 }
 
@@ -48,6 +94,7 @@ function Deploy-OS-Dev {
         [string]$Password
     )
     $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionTimer = [Diagnostics.Stopwatch]::StartNew()
     $functionInvocationId = [guid]::NewGuid()
     if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
     try {
@@ -104,7 +151,7 @@ function Deploy-OS-Dev {
         & $deploy_script -deployuser "deployment" -deploymentaccess $Password -devlopment_script -branch $branch -worker_images_revision $revision
     }
     finally {
-        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -DurationSeconds $functionTimer.Elapsed.TotalSeconds }
     }
 }
 
@@ -114,6 +161,7 @@ function Get-DeploySendoff {
     ## Sign-off line printed just before we hand the node over to Setup / reboot into the
     ## deployed OS. Cosmetic only - nothing parses this.
     $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionTimer = [Diagnostics.Stopwatch]::StartNew()
     $functionInvocationId = [guid]::NewGuid()
     if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
     try {
@@ -133,7 +181,7 @@ function Get-DeploySendoff {
         return (Get-Random -InputObject $lines)
     }
     finally {
-        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -DurationSeconds $functionTimer.Elapsed.TotalSeconds }
     }
 }
 
@@ -143,6 +191,7 @@ function Mount-ZDrive {
     ## Mount the deployment share only for this PowerShell session. Keeping the password
     ## in PSCredential avoids exposing it in net.exe process arguments.
     $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionTimer = [Diagnostics.Stopwatch]::StartNew()
     $functionInvocationId = [guid]::NewGuid()
     if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
     try {
@@ -171,12 +220,13 @@ function Mount-ZDrive {
         }
     }
     finally {
-        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -DurationSeconds $functionTimer.Elapsed.TotalSeconds }
     }
 }
 
 function Get-DeploymentPAT {
     $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionTimer = [Diagnostics.Stopwatch]::StartNew()
     $functionInvocationId = [guid]::NewGuid()
     if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
     try {
@@ -184,7 +234,7 @@ function Get-DeploymentPAT {
         catch { return '' }
     }
     finally {
-        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -DurationSeconds $functionTimer.Elapsed.TotalSeconds }
     }
 }
 
@@ -195,6 +245,7 @@ function Resolve-WorkerImagesRevision {
     )
 
     $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionTimer = [Diagnostics.Stopwatch]::StartNew()
     $functionInvocationId = [guid]::NewGuid()
     if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
     try {
@@ -213,7 +264,7 @@ function Resolve-WorkerImagesRevision {
         return $revision.ToLowerInvariant()
     }
     finally {
-        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -DurationSeconds $functionTimer.Elapsed.TotalSeconds }
     }
 }
 
@@ -221,6 +272,7 @@ function Test-ProvisioningDriveAcl {
     param([System.Security.AccessControl.DirectorySecurity]$Acl)
 
     $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionTimer = [Diagnostics.Stopwatch]::StartNew()
     $functionInvocationId = [guid]::NewGuid()
     if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
     try {
@@ -247,7 +299,7 @@ function Test-ProvisioningDriveAcl {
         return $true
     }
     finally {
-        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -DurationSeconds $functionTimer.Elapsed.TotalSeconds }
     }
 }
 
@@ -256,6 +308,7 @@ function Protect-ProvisioningDrive {
 
     # Protected DACL: SYSTEM and built-in Administrators, inheritable full control.
     $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionTimer = [Diagnostics.Stopwatch]::StartNew()
     $functionInvocationId = [guid]::NewGuid()
     if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
     try {
@@ -283,7 +336,7 @@ function Protect-ProvisioningDrive {
         }
     }
     finally {
-        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -DurationSeconds $functionTimer.Elapsed.TotalSeconds }
     }
 }
 
@@ -310,6 +363,7 @@ function Update-PATSecret {
     )
 
     $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionTimer = [Diagnostics.Stopwatch]::StartNew()
     $functionInvocationId = [guid]::NewGuid()
     if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
     try {
@@ -347,7 +401,7 @@ function Update-PATSecret {
         }
     }
     finally {
-        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -DurationSeconds $functionTimer.Elapsed.TotalSeconds }
     }
 }
 function Update-GetBoot {
@@ -355,6 +409,7 @@ function Update-GetBoot {
         [Parameter(Mandatory)][string]$revision
     )
     $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionTimer = [Diagnostics.Stopwatch]::StartNew()
     $functionInvocationId = [guid]::NewGuid()
     if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
     try {
@@ -431,13 +486,14 @@ function Update-GetBoot {
         Set-Content -Path $Get_Bootstrap -Value $content -ErrorAction Stop
     }
     finally {
-        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -DurationSeconds $functionTimer.Elapsed.TotalSeconds }
     }
 }
 
 # Function to partition and format a single disk with both C and D
 function PartitionAndFormat-SingleDisk {
     $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionTimer = [Diagnostics.Stopwatch]::StartNew()
     $functionInvocationId = [guid]::NewGuid()
     if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
     try {
@@ -474,7 +530,7 @@ function PartitionAndFormat-SingleDisk {
         Start-Process "diskpart.exe" -ArgumentList "/s $env:TEMP\diskpart_script.txt" -Wait
     }
     finally {
-        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -DurationSeconds $functionTimer.Elapsed.TotalSeconds }
     }
 }
 
@@ -486,6 +542,7 @@ function PartitionAndFormat-TwoDisks {
 
     # Get the sizes of all disks
     $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionTimer = [Diagnostics.Stopwatch]::StartNew()
     $functionInvocationId = [guid]::NewGuid()
     if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
     try {
@@ -560,7 +617,7 @@ exit
         Write-Host "Partitioning complete. Disk $DiskC has been partitioned as the primary drive with multiple partitions. Disk $DiskD is formatted as a single partition." -ForegroundColor Green
     }
     finally {
-        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -DurationSeconds $functionTimer.Elapsed.TotalSeconds }
     }
 }
 
@@ -601,6 +658,7 @@ function Invoke-DownloadWithRetry {
     )
 
     $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionTimer = [Diagnostics.Stopwatch]::StartNew()
     $functionInvocationId = [guid]::NewGuid()
     if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
     try {
@@ -659,7 +717,7 @@ function Invoke-DownloadWithRetry {
         return $Path
     }
     finally {
-        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -DurationSeconds $functionTimer.Elapsed.TotalSeconds }
     }
 }
 
@@ -701,6 +759,7 @@ function Invoke-DownloadWithRetryGithub {
     )
 
     $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionTimer = [Diagnostics.Stopwatch]::StartNew()
     $functionInvocationId = [guid]::NewGuid()
     if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
     try {
@@ -787,7 +846,7 @@ function Invoke-DownloadWithRetryGithub {
         return $Path
     }
     finally {
-        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -DurationSeconds $functionTimer.Elapsed.TotalSeconds }
     }
 }
 
@@ -795,6 +854,7 @@ function Resolve-DeploymentHostname {
     param([Parameter(Mandatory)][string[]]$IPAddresses)
 
     $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionTimer = [Diagnostics.Stopwatch]::StartNew()
     $functionInvocationId = [guid]::NewGuid()
     if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
     try {
@@ -814,7 +874,7 @@ function Resolve-DeploymentHostname {
         return $names[0]
     }
     finally {
-        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -DurationSeconds $functionTimer.Elapsed.TotalSeconds }
     }
 }
 
@@ -822,6 +882,7 @@ function Get-DeploymentPool {
     param($Config, [string]$NodeName, [string]$RecoveryPool, [string]$SkipReason)
 
     $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionTimer = [Diagnostics.Stopwatch]::StartNew()
     $functionInvocationId = [guid]::NewGuid()
     if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
     try {
@@ -856,13 +917,14 @@ function Get-DeploymentPool {
         return [pscustomobject]@{ Pool = $fallback[0]; SkipReason = $reason }
     }
     finally {
-        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -DurationSeconds $functionTimer.Elapsed.TotalSeconds }
     }
 }
 
 function Read-DeploymentSecrets {
     param([string]$Path)
     $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionTimer = [Diagnostics.Stopwatch]::StartNew()
     $functionInvocationId = [guid]::NewGuid()
     if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
     try {
@@ -873,7 +935,7 @@ function Read-DeploymentSecrets {
         return [pscustomobject]@{ Yaml = $yaml; AdminPassword = $password }
     }
     finally {
-        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -DurationSeconds $functionTimer.Elapsed.TotalSeconds }
     }
 }
 
@@ -1062,6 +1124,9 @@ Write-Host "Partition labeling check and adjustments complete."
 # D: persists across deployments and contains WIMs, bootstrap executables, and secrets.
 # Restrict it before inspecting or reusing any cached content.
 Protect-ProvisioningDrive -Fresh:(-not $skipPartitioning)
+if ($WorkerPool -eq 'win11-64-24h2-hw-perf-debug') {
+    Copy-LegacyFleetbenchResults -Node $shortname
+}
 
 try {
     New-Item -ItemType Directory -Path $timingDirectory -Force -ErrorAction Stop | Out-Null
@@ -1071,8 +1136,33 @@ try {
     $download = Join-Path 'X:\working' 'Write-DeploymentTiming.ps1'
     Invoke-WebRequest -UseBasicParsing -Uri "$deployAssets/Write-DeploymentTiming.ps1" -OutFile $download -TimeoutSec 5 -ErrorAction Stop
     Copy-Item -LiteralPath $download -Destination $timingScript -Force -ErrorAction Stop
-    & $timingScript -Event os_deploy_start -Timestamp $deployStartedUtc -DeploymentId ([guid]::NewGuid()) -Node $shortname -Pool $WorkerPool -Image $neededImage
-    foreach ($timing in $pendingFunctionTimings) {
+    $clockVerified = $false
+    try {
+        $clockScript = Join-Path $timingDirectory 'Get-DeploymentUtc.ps1'
+        $download = Join-Path 'X:\working' 'Get-DeploymentUtc.ps1'
+        Invoke-WebRequest -UseBasicParsing -Uri "$deployAssets/Get-DeploymentUtc.ps1" -OutFile $download -TimeoutSec 5 -ErrorAction Stop
+        Copy-Item -LiteralPath $download -Destination $clockScript -Force -ErrorAction Stop
+        $reference = & $clockScript
+        if ($reference) {
+            if ([math]::Abs(($reference - [datetimeoffset]::UtcNow).TotalHours) -gt 24) {
+                throw 'WinPE clock differs from the time peer by more than 24 hours.'
+            }
+            $deployStartedUtc = $reference - $deployTimer.Elapsed
+            $clockVerified = $true
+            # Match the installed worker's UTC clock convention before setting WinPE time.
+            Set-TimeZone -Id 'UTC' -ErrorAction Stop
+            if ([math]::Abs(($reference - [datetimeoffset]::UtcNow).TotalSeconds) -gt 1) {
+                Set-Date -Date ($deployStartedUtc + $deployTimer.Elapsed).LocalDateTime -ErrorAction Stop | Out-Null
+            }
+        }
+    }
+    catch { Write-Warning "Could not synchronize the WinPE clock: $($_.Exception.Message)" }
+
+    & $timingScript -Event os_deploy_start -Timestamp $deployStartedUtc -DeploymentId ([guid]::NewGuid()) -Node $shortname -Pool $WorkerPool -Image $neededImage -ClockPhase winpe -ClockVerified $clockVerified
+    foreach ($pending in $pendingFunctionTimings) {
+        $timing = $pending.Timing
+        $timing.Timestamp = $deployStartedUtc + $pending.Elapsed
+        $timing.FunctionStartedUtc = $deployStartedUtc + $pending.StartedElapsed
         & $timingScript @timing
     }
     $pendingFunctionTimings.Clear()
@@ -1147,9 +1237,10 @@ if ((!(Test-Path $setup)) -and ((!(Test-Path $needWim)) -or (!(Test-Path $needWi
 
     Write-host "Copying $source_install to $local_install"
     Write-Timing media_copy_start
+    $copyTimer = [Diagnostics.Stopwatch]::StartNew()
     Copy-Item -Path $source_install -Destination $local_install -Recurse -Force
     $copyResult = if ($?) { 'success' } else { 'failed' }
-    Write-Timing media_copy_end media_copy_start $copyResult
+    Write-Timing media_copy_end media_copy_start $copyResult $copyTimer.Elapsed.TotalSeconds
     Write-host "Copying $source_scripts to $local_scripts"
     Copy-Item -Path $source_scripts $local_scripts -Recurse -Force
     Write-host "Copying $source_app\* to $local_app"
@@ -1303,9 +1394,11 @@ else {
 
     Write-Host "== DISM /Apply-Image '$wim' (index 1) -> $winVol\ =="
     Write-Timing image_apply_start -Detail dism
+    $applyTimer = [Diagnostics.Stopwatch]::StartNew()
     dism.exe /Apply-Image /ImageFile:"$wim" /Index:1 /ApplyDir:"$winVol\"
     $applyExitCode = $LASTEXITCODE
-    Write-Timing image_apply_end image_apply_start "dism exit=$applyExitCode"
+    Write-Timing image_apply_end image_apply_start "dism exit=$applyExitCode" $applyTimer.Elapsed.TotalSeconds
+    $rebootTimer = [Diagnostics.Stopwatch]::StartNew()
     if ($applyExitCode -ne 0) { throw "DISM /Apply-Image failed rc=$applyExitCode" }
 
     ## --- Deterministically set the node name in the OFFLINE image registry ---
@@ -1443,6 +1536,6 @@ exit /b 0
 
     Write-Host "Baked WIM applied. Rebooting into the deployed OS. $(Get-DeploySendoff)"
     Start-Sleep -Seconds 5
-    Write-Timing winpe_reboot image_apply_end
+    Write-Timing winpe_reboot image_apply_end -DurationSeconds $rebootTimer.Elapsed.TotalSeconds
     wpeutil reboot
 }
