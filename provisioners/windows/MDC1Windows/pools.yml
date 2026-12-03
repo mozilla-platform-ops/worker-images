@@ -81,9 +81,9 @@ pools:
     image: "win11-24h2-hw-20260908-172915"
     src_Organisation: "mozilla-platform-ops"
     src_Repository: "ronin_puppet"
-    dev: "relops-2703-clock-fleetbench-master"
-    src_Branch: "relops-2703-clock-fleetbench-master"
-    hash: "8f80f03126e2048fbe35ed553fd35dd4dbc8aa7d"
+    dev: "relops-2703-readable-timing"
+    src_Branch: "relops-2703-readable-timing"
+    hash: "f0b05a572434a7ec84dc5242c05459458d04ca01"
     secret_date: "02-06-2026"
     domain_suffix: "wintest2.releng.mdc1.mozilla.com"
     nodes:
