@@ -951,8 +951,13 @@ function Remove-ProvisioningSecrets {
         Remove-Item -Force -ErrorAction Stop
 
     $winlogon = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
-    Remove-ItemProperty -Path $winlogon -Name DefaultPassword -ErrorAction SilentlyContinue
     Set-ItemProperty -Path $winlogon -Name AutoAdminLogon -Value '0' -ErrorAction Stop
+    $existing = (Get-Item -LiteralPath $winlogon -ErrorAction Stop).GetValueNames()
+    foreach ($name in 'DefaultPassword', 'DefaultUserName', 'DefaultDomainName', 'AutoLogonSID', 'AutoLogonCount') {
+        if ($name -in $existing) {
+            Remove-ItemProperty -LiteralPath $winlogon -Name $name -ErrorAction Stop
+        }
+    }
 
     # MaintainSystem/CompareConfigBasic uses pat.txt on every boot to compare the node's
     # configuration with GitHub. Preserve only that runtime credential on the protected D: drive.
