@@ -71,6 +71,11 @@ $answerFileRecovery = $deploy.Find({
     $node -is [System.Management.Automation.Language.IfStatementAst] -and
     $node.Extent.Text.Contains('$recoveryCommand = ')
 }, $true)
+$answerFileTiming = $deploy.Find({
+    param($node)
+    $node -is [System.Management.Automation.Language.IfStatementAst] -and
+    $node.Extent.Text.Contains('$timingCommand = ')
+}, $true)
 $local_scripts = 'D:\scripts\'
 $template = Get-Content (Join-Path $deployRoot 'Get-Bootstrap.ps1') -Raw
 if (($template -split '\r?\n') -notcontains "`$bootstrapSkipReason = ''") {
@@ -116,6 +121,10 @@ function Test-DeployMode {
     if ($bootstrapSkipReason -ne $ExpectedSkipReason) { throw 'Launcher lost its deployment mode.' }
 
     [xml]$unattendXml = $answerFile
+    # The Setup-media hook must coexist with the recovery command.
+    $setup = $timingScript = Join-Path $deployRoot 'Write-DeploymentTiming.ps1'
+    function Test-Path { param($LiteralPath) return $LiteralPath -eq $timingScript }
+    . ([scriptblock]::Create($answerFileTiming.Extent.Text))
     if ($bootstrapSkipReason) {
         . ([scriptblock]::Create($answerFileRecovery.Extent.Text))
         $task = $unattendXml.SelectSingleNode("//*[local-name()='settings' and @pass='specialize']//*[local-name()='Path' and contains(text(),'ConfigureRecoverySSH')]")
@@ -126,6 +135,12 @@ function Test-DeployMode {
     }
     elseif (-not $unattendXml.SelectSingleNode("//*[local-name()='CommandLine' and contains(text(),'Get-Bootstrap.ps1')]")) {
         throw 'Normal answer file lost its first-logon bootstrap.'
+    }
+
+    $commands = $unattendXml.SelectNodes("//*[local-name()='settings' and @pass='specialize']//*[local-name()='RunSynchronousCommand']")
+    $expectedOrders = if ($bootstrapSkipReason) { '1,2,3,4' } else { '1,2,3' }
+    if (($commands.Order -join ',') -ne $expectedOrders -or $commands[0].Path -notlike '*-Event image_apply_end*') {
+        throw 'Windows Setup timing changed specialize command ordering.'
     }
 }
 Test-DeployMode 'nuc13-018' 'win_adminpw: test-only-password' 'test-token' 'win11-64-24h2-hw-alpha' ''

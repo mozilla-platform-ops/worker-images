@@ -7,18 +7,39 @@ param(
     [string]$RecoveryPool
 
 )
-$deployTiming = [ordered]@{
-    deployment_id = [guid]::NewGuid().ToString()
-    winpe_start_utc = [DateTime]::UtcNow.ToString('o')
+$deployStartedUtc = [datetimeoffset]::UtcNow
+$timingDirectory = 'D:\deployment-timing'
+$timingScript = 'D:\deployment-timing\Write-DeploymentTiming.ps1'
+$pendingFunctionTimings = [System.Collections.Generic.List[hashtable]]::new()
+$timingReady = $false
+
+function Write-DeploymentFunctionTiming {
+    param([string]$Name, [datetimeoffset]$StartedUtc, [guid]$InvocationId, [switch]$Start)
+
+    $event = if ($Start) { 'function_start' } else { 'function_end' }
+    $timestamp = if ($Start) { $StartedUtc } else { [datetimeoffset]::UtcNow }
+    $timing = @{
+        Event = $event
+        Timestamp = $timestamp
+        FunctionInvocationId = $InvocationId
+        FunctionName = $Name
+        FunctionScript = 'OS-deploy.ps1'
+        FunctionStartedUtc = $StartedUtc
+    }
+    if ($timingReady) {
+        try { & $timingScript @timing }
+        catch { Write-Warning "Could not write function timing for '$Name': $($_.Exception.Message)" }
+    }
+    else {
+        $pendingFunctionTimings.Add($timing)
+    }
 }
 
-function Save-DeploymentTiming {
-    param($Timing, [string]$Path = 'D:\scripts\deploy-timing.json')
-
-    try {
-        $Timing | ConvertTo-Json -Compress | Set-Content -LiteralPath $Path -Encoding UTF8 -ErrorAction Stop
+function Write-Timing {
+    param([string]$Event, [string]$Since, [string]$Detail)
+    if (Test-Path -LiteralPath $timingScript -PathType Leaf) {
+        & $timingScript -Event $Event -Since $Since -Detail $Detail
     }
-    catch { Write-Warning 'Could not save deployment timing.' }
 }
 
 function Deploy-OS-Dev {
@@ -26,57 +47,65 @@ function Deploy-OS-Dev {
         [string]$branch,
         [string]$Password
     )
-    $local_dir = "X:\working"
-    Mount-ZDrive
+    $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionInvocationId = [guid]::NewGuid()
+    if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
     try {
-        $pat = Get-DeploymentPAT
-        $revision = Resolve-WorkerImagesRevision -Ref $branch -PAT $pat
+        $local_dir = "X:\working"
+        Mount-ZDrive
+        try {
+            $pat = Get-DeploymentPAT
+            $revision = Resolve-WorkerImagesRevision -Ref $branch -PAT $pat
+        }
+        finally {
+            Remove-Variable pat -ErrorAction SilentlyContinue
+            Remove-PSDrive -Name Z -Scope Global -Force -ErrorAction SilentlyContinue
+        }
+        $source = "https://raw.githubusercontent.com/mozilla-platform-ops/worker-images/${revision}/provisioners/windows/MDC1Windows"
+        $script = "OS-deploy.ps1"
+        $deploy_script = "$local_dir\$script"
+
+        Set-ExecutionPolicy Bypass -Scope Process -Force
+
+        Write-Host "Beginning OS deployment."
+
+        # Ensure the local directory exists
+        New-Item -ItemType Directory -Path $local_dir -Force | Out-Null
+
+        $maxRetries = 20  # 20 retries * 30 seconds each = 10 minutes
+        $retryInterval = 30  # seconds
+
+        # Remove existing files if present
+        if (Test-Path -Path $deploy_script) {
+            Remove-Item $deploy_script -Force
+        }
+
+        Write-Host "DEV Downloading OS deploy script."
+
+        for ($retryCount = 1; $retryCount -le $maxRetries; $retryCount++) {
+            try {
+                Invoke-WebRequest -Uri "$source/$script" -OutFile $deploy_script
+                break  # Break out of the loop if download is successful
+            }
+            catch {
+                Write-Host "Attempt ${retryCount}: An error occurred - $Error[0]"
+                Write-Host "Retrying in $retryInterval seconds..."
+                Start-Sleep -Seconds $retryInterval
+            }
+        }
+
+        if ($retryCount -gt $maxRetries) {
+            Write-Host "Download failed after $maxRetries attempts. Exiting function."
+            return
+        }
+
+        Write-Host "Running DEV deployment script..."
+        $branch = "$($pool.dev)"
+        & $deploy_script -deployuser "deployment" -deploymentaccess $Password -devlopment_script -branch $branch -worker_images_revision $revision
     }
     finally {
-        Remove-Variable pat -ErrorAction SilentlyContinue
-        Remove-PSDrive -Name Z -Scope Global -Force -ErrorAction SilentlyContinue
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
     }
-    $source = "https://raw.githubusercontent.com/mozilla-platform-ops/worker-images/${revision}/provisioners/windows/MDC1Windows"
-    $script = "OS-deploy.ps1"
-    $deploy_script = "$local_dir\$script"
-
-    Set-ExecutionPolicy Bypass -Scope Process -Force
-
-    Write-Host "Beginning OS deployment."
-
-    # Ensure the local directory exists
-    New-Item -ItemType Directory -Path $local_dir -Force | Out-Null
-
-    $maxRetries = 20  # 20 retries * 30 seconds each = 10 minutes
-    $retryInterval = 30  # seconds
-
-    # Remove existing files if present
-    if (Test-Path -Path $deploy_script) {
-        Remove-Item $deploy_script -Force
-    }
-
-    Write-Host "DEV Downloading OS deploy script."
-
-    for ($retryCount = 1; $retryCount -le $maxRetries; $retryCount++) {
-        try {
-            Invoke-WebRequest -Uri "$source/$script" -OutFile $deploy_script
-            break  # Break out of the loop if download is successful
-        }
-        catch {
-            Write-Host "Attempt ${retryCount}: An error occurred - $Error[0]"
-            Write-Host "Retrying in $retryInterval seconds..."
-            Start-Sleep -Seconds $retryInterval
-        }
-    }
-
-    if ($retryCount -gt $maxRetries) {
-        Write-Host "Download failed after $maxRetries attempts. Exiting function."
-        return
-    }
-
-    Write-Host "Running DEV deployment script..."
-    $branch = "$($pool.dev)"
-    & $deploy_script -deployuser "deployment" -deploymentaccess $Password -devlopment_script -branch $branch -worker_images_revision $revision
 }
 
 function Get-DeploySendoff {
@@ -84,20 +113,28 @@ function Get-DeploySendoff {
     )
     ## Sign-off line printed just before we hand the node over to Setup / reboot into the
     ## deployed OS. Cosmetic only - nothing parses this.
-    $lines = @(
-        'This is probably fine in every timeline.'
-        'Please keep all limbs inside the deployment.'
-        'Here be undocumented behavior.'
-        'The wizard responsible has been notified.'
-        'Success is now statistically possible.'
-        'Do not feed the production environment.'
-        'We have angered the dependency gods.'
-        'Something ancient just returned exit code 1.'
-        'The deployment must flow.'
-        'Good luck. The machines are watching.'
-        'The machine spirit is willing.'
-    )
-    return (Get-Random -InputObject $lines)
+    $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionInvocationId = [guid]::NewGuid()
+    if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
+    try {
+        $lines = @(
+            'This is probably fine in every timeline.'
+            'Please keep all limbs inside the deployment.'
+            'Here be undocumented behavior.'
+            'The wizard responsible has been notified.'
+            'Success is now statistically possible.'
+            'Do not feed the production environment.'
+            'We have angered the dependency gods.'
+            'Something ancient just returned exit code 1.'
+            'The deployment must flow.'
+            'Good luck. The machines are watching.'
+            'The machine spirit is willing.'
+        )
+        return (Get-Random -InputObject $lines)
+    }
+    finally {
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+    }
 }
 
 function Mount-ZDrive {
@@ -105,34 +142,50 @@ function Mount-ZDrive {
     )
     ## Mount the deployment share only for this PowerShell session. Keeping the password
     ## in PSCredential avoids exposing it in net.exe process arguments.
-    $deploypw = ConvertTo-SecureString -String $deploymentaccess -AsPlainText -Force
-    $credential = New-Object System.Management.Automation.PSCredential($deployuser, $deploypw)
+    $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionInvocationId = [guid]::NewGuid()
+    if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
+    try {
+        $deploypw = ConvertTo-SecureString -String $deploymentaccess -AsPlainText -Force
+        $credential = New-Object System.Management.Automation.PSCredential($deployuser, $deploypw)
 
-    $maxRetries = 20
-    $retryInterval = 30
+        $maxRetries = 20
+        $retryInterval = 30
 
-    Write-Host "Mounting Deployment Share."
-    for ($retryCount = 1; $retryCount -le $maxRetries; $retryCount++) {
-        try {
-            Remove-PSDrive -Name Z -Scope Global -Force -ErrorAction SilentlyContinue
-            New-PSDrive -Name Z -PSProvider FileSystem -Root '\\mdt2022.ad.mozilla.com\deployments' `
-                -Credential $credential -Scope Global -ErrorAction Stop | Out-Null
-            break
+        Write-Host "Mounting Deployment Share."
+        for ($retryCount = 1; $retryCount -le $maxRetries; $retryCount++) {
+            try {
+                Remove-PSDrive -Name Z -Scope Global -Force -ErrorAction SilentlyContinue
+                New-PSDrive -Name Z -PSProvider FileSystem -Root '\\mdt2022.ad.mozilla.com\deployments' `
+                    -Credential $credential -Scope Global -ErrorAction Stop | Out-Null
+                break
+            }
+            catch {
+                Write-Host Unable to mount Deployment Share
+                Start-Sleep -Seconds $retryInterval
+            }
         }
-        catch {
-            Write-Host Unable to mount Deployment Share
-            Start-Sleep -Seconds $retryInterval
+        if ($retryCount -gt $maxRetries) {
+            Write-Host Failed to mount Deployment Share
+            exit 99
         }
     }
-    if ($retryCount -gt $maxRetries) {
-        Write-Host Failed to mount Deployment Share
-        exit 99
+    finally {
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
     }
 }
 
 function Get-DeploymentPAT {
-    try { return ([string](Get-Content 'Z:\secrets\pat.txt' -Raw -ErrorAction Stop)).Trim() }
-    catch { return '' }
+    $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionInvocationId = [guid]::NewGuid()
+    if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
+    try {
+        try { return ([string](Get-Content 'Z:\secrets\pat.txt' -Raw -ErrorAction Stop)).Trim() }
+        catch { return '' }
+    }
+    finally {
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+    }
 }
 
 function Resolve-WorkerImagesRevision {
@@ -141,72 +194,96 @@ function Resolve-WorkerImagesRevision {
         [string] $PAT
     )
 
-    $headers = @{
-        Accept                 = 'application/vnd.github+json'
-        'X-GitHub-Api-Version' = '2022-11-28'
-        'User-Agent'           = 'worker-images-mdc1-deploy'
+    $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionInvocationId = [guid]::NewGuid()
+    if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
+    try {
+        $headers = @{
+            Accept                 = 'application/vnd.github+json'
+            'X-GitHub-Api-Version' = '2022-11-28'
+            'User-Agent'           = 'worker-images-mdc1-deploy'
+        }
+        if ($PAT) { $headers.Authorization = "Bearer $PAT" }
+        $encodedRef = [uri]::EscapeDataString($Ref)
+        $result = Invoke-RestMethod -Uri "https://api.github.com/repos/mozilla-platform-ops/worker-images/commits/$encodedRef" -Headers $headers -ErrorAction Stop
+        $revision = [string]$result.sha
+        if ($revision -notmatch '^[0-9a-fA-F]{40}$') {
+            throw "GitHub returned an invalid worker-images revision for '$Ref'."
+        }
+        return $revision.ToLowerInvariant()
     }
-    if ($PAT) { $headers.Authorization = "Bearer $PAT" }
-    $encodedRef = [uri]::EscapeDataString($Ref)
-    $result = Invoke-RestMethod -Uri "https://api.github.com/repos/mozilla-platform-ops/worker-images/commits/$encodedRef" -Headers $headers -ErrorAction Stop
-    $revision = [string]$result.sha
-    if ($revision -notmatch '^[0-9a-fA-F]{40}$') {
-        throw "GitHub returned an invalid worker-images revision for '$Ref'."
+    finally {
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
     }
-    return $revision.ToLowerInvariant()
 }
 
 function Test-ProvisioningDriveAcl {
     param([System.Security.AccessControl.DirectorySecurity]$Acl)
 
-    $admins = 'S-1-5-32-544'
-    $allowedSids = @('S-1-5-18', $admins)
-    $rules = @($Acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]))
-    if ((-not $Acl.AreAccessRulesProtected) -or
-        ($Acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value -ne $admins) -or
-        ($rules.Count -ne $allowedSids.Count)) {
-        return $false
-    }
-
-    foreach ($sid in $allowedSids) {
-        $rule = @($rules | Where-Object { $_.IdentityReference.Value -eq $sid })
-        if (($rule.Count -ne 1) -or
-            ($rule[0].AccessControlType -ne [System.Security.AccessControl.AccessControlType]::Allow) -or
-            ($rule[0].FileSystemRights -ne [System.Security.AccessControl.FileSystemRights]::FullControl) -or
-            ($rule[0].InheritanceFlags -ne ([System.Security.AccessControl.InheritanceFlags]::ContainerInherit -bor [System.Security.AccessControl.InheritanceFlags]::ObjectInherit)) -or
-            ($rule[0].PropagationFlags -ne [System.Security.AccessControl.PropagationFlags]::None) -or
-            $rule[0].IsInherited) {
+    $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionInvocationId = [guid]::NewGuid()
+    if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
+    try {
+        $admins = 'S-1-5-32-544'
+        $allowedSids = @('S-1-5-18', $admins)
+        $rules = @($Acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]))
+        if ((-not $Acl.AreAccessRulesProtected) -or
+            ($Acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value -ne $admins) -or
+            ($rules.Count -ne $allowedSids.Count)) {
             return $false
         }
+
+        foreach ($sid in $allowedSids) {
+            $rule = @($rules | Where-Object { $_.IdentityReference.Value -eq $sid })
+            if (($rule.Count -ne 1) -or
+                ($rule[0].AccessControlType -ne [System.Security.AccessControl.AccessControlType]::Allow) -or
+                ($rule[0].FileSystemRights -ne [System.Security.AccessControl.FileSystemRights]::FullControl) -or
+                ($rule[0].InheritanceFlags -ne ([System.Security.AccessControl.InheritanceFlags]::ContainerInherit -bor [System.Security.AccessControl.InheritanceFlags]::ObjectInherit)) -or
+                ($rule[0].PropagationFlags -ne [System.Security.AccessControl.PropagationFlags]::None) -or
+                $rule[0].IsInherited) {
+                return $false
+            }
+        }
+        return $true
     }
-    return $true
+    finally {
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+    }
 }
 
 function Protect-ProvisioningDrive {
     param([switch]$Fresh)
 
     # Protected DACL: SYSTEM and built-in Administrators, inheritable full control.
-    $acl = [System.Security.AccessControl.DirectorySecurity]::new()
-    $acl.SetSecurityDescriptorSddlForm('O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)')
-    $currentAcl = Get-Acl -LiteralPath 'D:\'
+    $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionInvocationId = [guid]::NewGuid()
+    if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
+    try {
+        $acl = [System.Security.AccessControl.DirectorySecurity]::new()
+        $acl.SetSecurityDescriptorSddlForm('O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)')
+        $currentAcl = Get-Acl -LiteralPath 'D:\'
 
-    if (Test-ProvisioningDriveAcl $currentAcl) {
-        return
+        if (Test-ProvisioningDriveAcl $currentAcl) {
+            return
+        }
+
+        if (-not $Fresh) {
+            # Existing children may carry attacker-controlled protected ACLs, so changing only
+            # the root DACL is insufficient. Recreate this cache volume once during rollout.
+            Write-Warning 'D: was not protected; formatting it before reusing provisioning content.'
+            Format-Volume -DriveLetter D -FileSystem NTFS -Force -Confirm:$false -ErrorAction Stop | Out-Null
+        }
+
+        Set-Acl -LiteralPath 'D:\' -AclObject $acl
+
+        $actualAcl = Get-Acl -LiteralPath 'D:\'
+        if (-not (Test-ProvisioningDriveAcl $actualAcl)) {
+            $actualOwner = $actualAcl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value
+            throw "Failed to restrict D:\ to SYSTEM and Administrators. Owner=$actualOwner SDDL=$($actualAcl.Sddl)"
+        }
     }
-
-    if (-not $Fresh) {
-        # Existing children may carry attacker-controlled protected ACLs, so changing only
-        # the root DACL is insufficient. Recreate this cache volume once during rollout.
-        Write-Warning 'D: was not protected; formatting it before reusing provisioning content.'
-        Format-Volume -DriveLetter D -FileSystem NTFS -Force -Confirm:$false -ErrorAction Stop | Out-Null
-    }
-
-    Set-Acl -LiteralPath 'D:\' -AclObject $acl
-
-    $actualAcl = Get-Acl -LiteralPath 'D:\'
-    if (-not (Test-ProvisioningDriveAcl $actualAcl)) {
-        $actualOwner = $actualAcl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value
-        throw "Failed to restrict D:\ to SYSTEM and Administrators. Owner=$actualOwner SDDL=$($actualAcl.Sddl)"
+    finally {
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
     }
 }
 
@@ -232,130 +309,150 @@ function Update-PATSecret {
         [string] $Destination = $PATsecret_file
     )
 
-    if ([string]::IsNullOrWhiteSpace($Source) -or [string]::IsNullOrWhiteSpace($Destination)) {
-        Write-Warning "PAT source or destination path is not set. Cannot refresh PAT."
-        return $null
-    }
-
+    $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionInvocationId = [guid]::NewGuid()
+    if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
     try {
-        Mount-ZDrive
-
-        if (-Not (Test-Path $Source)) {
-            Write-Warning "$Source not found on the Deployment Share. Cannot refresh PAT."
+        if ([string]::IsNullOrWhiteSpace($Source) -or [string]::IsNullOrWhiteSpace($Destination)) {
+            Write-Warning "PAT source or destination path is not set. Cannot refresh PAT."
             return $null
         }
 
-        $destination_dir = Split-Path -Path $Destination -Parent
-        if (-Not (Test-Path $destination_dir)) {
-            Write-Host "Creating $destination_dir"
-            New-Item -ItemType Directory -Path $destination_dir -Force | Out-Null
+        try {
+            Mount-ZDrive
+
+            if (-Not (Test-Path $Source)) {
+                Write-Warning "$Source not found on the Deployment Share. Cannot refresh PAT."
+                return $null
+            }
+
+            $destination_dir = Split-Path -Path $Destination -Parent
+            if (-Not (Test-Path $destination_dir)) {
+                Write-Host "Creating $destination_dir"
+                New-Item -ItemType Directory -Path $destination_dir -Force | Out-Null
+            }
+
+            Write-Host "Copying $Source to $Destination"
+            Copy-Item -Path $Source -Destination $Destination -Force
+
+            return ((Get-Content $Destination -Raw).Trim())
         }
-
-        Write-Host "Copying $Source to $Destination"
-        Copy-Item -Path $Source -Destination $Destination -Force
-
-        return ((Get-Content $Destination -Raw).Trim())
-    }
-    catch {
-        Write-Warning "PAT refresh failed: $($_.Exception.Message)"
-        return $null
+        catch {
+            Write-Warning "PAT refresh failed: $($_.Exception.Message)"
+            return $null
+        }
+        finally {
+            Write-Host "Disconecting Deployment Share."
+            Remove-PSDrive -Name Z -Scope Global -Force -ErrorAction SilentlyContinue
+        }
     }
     finally {
-        Write-Host "Disconecting Deployment Share."
-        Remove-PSDrive -Name Z -Scope Global -Force -ErrorAction SilentlyContinue
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
     }
 }
 function Update-GetBoot {
     param(
         [Parameter(Mandatory)][string]$revision
     )
-    $Get_Bootstrap = "D:\scripts\Get-Bootstrap.ps1"
-    $Template_Get_Bootstrap = $local_scripts + "Template_Get-Bootstrap.ps1"
+    $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionInvocationId = [guid]::NewGuid()
+    if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
+    try {
+        $Get_Bootstrap = "D:\scripts\Get-Bootstrap.ps1"
+        $Template_Get_Bootstrap = $local_scripts + "Template_Get-Bootstrap.ps1"
 
-    ## Remove existing Get-Bootstrap.ps1 with latest values
+        ## Remove existing Get-Bootstrap.ps1 with latest values
 
-    if (Test-Path $Get_Bootstrap) {
-        Remove-Item $Get_Bootstrap -Force -ErrorAction Stop
-    }
-    if (Test-Path $Template_Get_Bootstrap) {
-        Remove-Item $Template_Get_Bootstrap -Force -ErrorAction Stop
-    }
-
-    $bootstrapSplat = @{
-        URI     = "https://raw.githubusercontent.com/mozilla-platform-ops/worker-images/$revision/provisioners/windows/MDC1Windows/Get-Bootstrap.ps1"
-        OutFile = $Template_Get_Bootstrap
-    }
-    write-host checking
-    write-host $revision
-    write-host $pool.dev
-    write-host "Invoke-WebRequest @bootstrapSplat"
-    write-host $bootstrapSplat.URI
-
-    if ($bootstrapSkipReason -or -not (Test-Path "D:\Secrets\pat.txt")) {
-        $splat = @{
-            Url  = $bootstrapSplat.URI
-            Path = $bootstrapSplat.OutFile
+        if (Test-Path $Get_Bootstrap) {
+            Remove-Item $Get_Bootstrap -Force -ErrorAction Stop
+        }
+        if (Test-Path $Template_Get_Bootstrap) {
+            Remove-Item $Template_Get_Bootstrap -Force -ErrorAction Stop
         }
 
-        Invoke-DownloadWithRetry @splat
-    }
-    else {
-        $splat = @{
-            Url  = $bootstrapSplat.URI
-            Path = $bootstrapSplat.OutFile
-            PAT  = Get-Content "D:\Secrets\pat.txt"
+        $bootstrapSplat = @{
+            URI     = "https://raw.githubusercontent.com/mozilla-platform-ops/worker-images/$revision/provisioners/windows/MDC1Windows/Get-Bootstrap.ps1"
+            OutFile = $Template_Get_Bootstrap
+        }
+        write-host checking
+        write-host $revision
+        write-host $pool.dev
+        write-host "Invoke-WebRequest @bootstrapSplat"
+        write-host $bootstrapSplat.URI
+
+        if ($bootstrapSkipReason -or -not (Test-Path "D:\Secrets\pat.txt")) {
+            $splat = @{
+                Url  = $bootstrapSplat.URI
+                Path = $bootstrapSplat.OutFile
+            }
+
+            Invoke-DownloadWithRetry @splat
+        }
+        else {
+            $splat = @{
+                Url  = $bootstrapSplat.URI
+                Path = $bootstrapSplat.OutFile
+                PAT  = Get-Content "D:\Secrets\pat.txt"
+            }
+
+            Invoke-DownloadWithRetryGithub @splat
         }
 
-        Invoke-DownloadWithRetryGithub @splat
-    }
-
-    # Presence of the pool key opts in once per OS deployment, including the same image.
-    $fleetbenchDeployment = if ($pool.Contains('fleetbench_on_deploy')) { [guid]::NewGuid().ToString() } else { '' }
-    $replacements = @(
-        @{ OldString = "FleetbenchDeploymentPlaceholder"; NewString = $fleetbenchDeployment },
-        @{ OldString = "WorkerPoolId"; NewString = $WorkerPool },
-        @{ OldString = "1Role"; NewString = $role },
-        @{ OldString = "SRCOrganisation"; NewString = $src_Organisation },
-        @{ OldString = "SRCRepository"; NewString = $src_Repository },
-        @{ OldString = "ImageProvisioner"; NewString = "MDC1Windows" },
-        @{ OldString = "SRCBranch"; NewString = $src_Branch },
-        @{ OldString = "1HASH"; NewString = $hash },
-        @{ OldString = "1secret_date"; NewString = $secret_date },
-        @{ OldString = "1puppet_version"; NewString = $puppet_version }
-        @{ OldString = "1openvox_version"; NewString = $openvox_version }
-        @{ OldString = "1git_version"; NewString = $git_version }
-        @{ OldString = "WIRevisionPlaceholder"; NewString = $revision }
-    )
-    $content = Get-Content -Path $Template_Get_Bootstrap -Raw -ErrorAction Stop
-    foreach ($replacement in $replacements) {
-        $content = $content -replace $replacement.OldString, $replacement.NewString
-    }
-
-    if ($bootstrapSkipReason) {
-        $normalMode = "`$bootstrapSkipReason = ''"
-        if (-not $content.Contains($normalMode)) {
-            throw 'The pinned Get-Bootstrap.ps1 does not support recovery deployments.'
+        # Presence of the pool key opts in once per OS deployment, including the same image.
+        $fleetbenchDeployment = if ($pool.Contains('fleetbench_on_deploy')) { [guid]::NewGuid().ToString() } else { '' }
+        $replacements = @(
+            @{ OldString = "FleetbenchDeploymentPlaceholder"; NewString = $fleetbenchDeployment },
+            @{ OldString = "WorkerPoolId"; NewString = $WorkerPool },
+            @{ OldString = "1Role"; NewString = $role },
+            @{ OldString = "SRCOrganisation"; NewString = $src_Organisation },
+            @{ OldString = "SRCRepository"; NewString = $src_Repository },
+            @{ OldString = "ImageProvisioner"; NewString = "MDC1Windows" },
+            @{ OldString = "SRCBranch"; NewString = $src_Branch },
+            @{ OldString = "1HASH"; NewString = $hash },
+            @{ OldString = "1secret_date"; NewString = $secret_date },
+            @{ OldString = "1puppet_version"; NewString = $puppet_version }
+            @{ OldString = "1openvox_version"; NewString = $openvox_version }
+            @{ OldString = "1git_version"; NewString = $git_version }
+            @{ OldString = "WIRevisionPlaceholder"; NewString = $revision }
+        )
+        $content = Get-Content -Path $Template_Get_Bootstrap -Raw -ErrorAction Stop
+        foreach ($replacement in $replacements) {
+            $content = $content -replace $replacement.OldString, $replacement.NewString
         }
-        $escapedReason = $bootstrapSkipReason.Replace("'", "''")
-        $content = $content.Replace($normalMode, "`$bootstrapSkipReason = '$escapedReason'")
+
+        if ($bootstrapSkipReason) {
+            $normalMode = "`$bootstrapSkipReason = ''"
+            if (-not $content.Contains($normalMode)) {
+                throw 'The pinned Get-Bootstrap.ps1 does not support recovery deployments.'
+            }
+            $escapedReason = $bootstrapSkipReason.Replace("'", "''")
+            $content = $content.Replace($normalMode, "`$bootstrapSkipReason = '$escapedReason'")
+        }
+        Set-Content -Path $Get_Bootstrap -Value $content -ErrorAction Stop
     }
-    Set-Content -Path $Get_Bootstrap -Value $content -ErrorAction Stop
+    finally {
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+    }
 }
 
 # Function to partition and format a single disk with both C and D
 function PartitionAndFormat-SingleDisk {
-    $availableSpace = Get-Disk | Where-Object { $_.OperationalStatus -eq 'Online' } | Measure-Object -Property Size -Sum
-    Write-Host "No partitions found. Partitioning disk."
+    $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionInvocationId = [guid]::NewGuid()
+    if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
+    try {
+        $availableSpace = Get-Disk | Where-Object { $_.OperationalStatus -eq 'Online' } | Measure-Object -Property Size -Sum
+        Write-Host "No partitions found. Partitioning disk."
 
-    $local_files_size = 21480
-    $all_space = [math]::Floor($availableSpace.Sum / 1MB)
-    $primary_size = ($all_space - $local_files_size)
+        $local_files_size = 21480
+        $all_space = [math]::Floor($availableSpace.Sum / 1MB)
+        $primary_size = ($all_space - $local_files_size)
 
-    Write-Host "Avilable space $all_space MB"
-    Write-Host "Primary partition size is $primary_size MB"
-    Write-Host "Local Install Partition is $local_files_size MB"
+        Write-Host "Avilable space $all_space MB"
+        Write-Host "Primary partition size is $primary_size MB"
+        Write-Host "Local Install Partition is $local_files_size MB"
 
-    $diskPartScript = @"
+        $diskPartScript = @"
         select disk 0
         clean
         convert gpt
@@ -372,9 +469,13 @@ function PartitionAndFormat-SingleDisk {
         exit
 "@
 
-    $diskPartScript | Out-File -FilePath "$env:TEMP\diskpart_script.txt" -Encoding ASCII
-    $diskPartScript | Out-File -FilePath "test.txt" -Encoding ASCII
-    Start-Process "diskpart.exe" -ArgumentList "/s $env:TEMP\diskpart_script.txt" -Wait
+        $diskPartScript | Out-File -FilePath "$env:TEMP\diskpart_script.txt" -Encoding ASCII
+        $diskPartScript | Out-File -FilePath "test.txt" -Encoding ASCII
+        Start-Process "diskpart.exe" -ArgumentList "/s $env:TEMP\diskpart_script.txt" -Wait
+    }
+    finally {
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+    }
 }
 
 function PartitionAndFormat-TwoDisks {
@@ -384,35 +485,39 @@ function PartitionAndFormat-TwoDisks {
     )
 
     # Get the sizes of all disks
-    $diskSizes = Get-Disk | Where-Object { $_.OperationalStatus -eq 'Online' } | Select-Object Number, Size
+    $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionInvocationId = [guid]::NewGuid()
+    if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
+    try {
+        $diskSizes = Get-Disk | Where-Object { $_.OperationalStatus -eq 'Online' } | Select-Object Number, Size
 
-    # Determine the main disk (largest storage) and secondary disk
-    $mainDisk = $diskSizes | Sort-Object -Property Size -Descending | Select-Object -First 1
-    $secondaryDisk = $diskSizes | Where-Object { $_.Number -ne $mainDisk.Number } | Select-Object -First 1
+        # Determine the main disk (largest storage) and secondary disk
+        $mainDisk = $diskSizes | Sort-Object -Property Size -Descending | Select-Object -First 1
+        $secondaryDisk = $diskSizes | Where-Object { $_.Number -ne $mainDisk.Number } | Select-Object -First 1
 
-    $DiskC = $mainDisk.Number
-    $DiskD = $secondaryDisk.Number
+        $DiskC = $mainDisk.Number
+        $DiskD = $secondaryDisk.Number
 
-    Write-Host "Main Disk: Disk $DiskC with size $($mainDisk.Size / 1GB) GB"
-    Write-Host "Secondary Disk: Disk $DiskD with size $($secondaryDisk.Size / 1GB) GB"
+        Write-Host "Main Disk: Disk $DiskC with size $($mainDisk.Size / 1GB) GB"
+        Write-Host "Secondary Disk: Disk $DiskD with size $($secondaryDisk.Size / 1GB) GB"
 
-    # Define sizes for the EFI, MSR, and local files partitions
-    $efiSize = 100  # EFI partition size in MB
-    $msrSize = 16   # MSR partition size in MB
-    $localFilesSize = 21480  # Local files partition size in MB
+        # Define sizes for the EFI, MSR, and local files partitions
+        $efiSize = 100  # EFI partition size in MB
+        $msrSize = 16   # MSR partition size in MB
+        $localFilesSize = 21480  # Local files partition size in MB
 
-    # Calculate the primary partition size for the main disk (DiskC)
-    $totalCSizeMB = [math]::Floor($mainDisk.Size / 1MB)
-    $primaryPartitionSizeC = $totalCSizeMB - ($efiSize + $msrSize + $localFilesSize)
+        # Calculate the primary partition size for the main disk (DiskC)
+        $totalCSizeMB = [math]::Floor($mainDisk.Size / 1MB)
+        $primaryPartitionSizeC = $totalCSizeMB - ($efiSize + $msrSize + $localFilesSize)
 
-    Write-Host "Partitioning Main Disk (DiskC) with size $totalCSizeMB MB:" -ForegroundColor Green
-    Write-Host "- EFI Partition: $efiSize MB"
-    Write-Host "- MSR Partition: $msrSize MB"
-    Write-Host "- Primary Partition (C): $primaryPartitionSizeC MB"
-    Write-Host "- Local Install Partition: $localFilesSize MB"
+        Write-Host "Partitioning Main Disk (DiskC) with size $totalCSizeMB MB:" -ForegroundColor Green
+        Write-Host "- EFI Partition: $efiSize MB"
+        Write-Host "- MSR Partition: $msrSize MB"
+        Write-Host "- Primary Partition (C): $primaryPartitionSizeC MB"
+        Write-Host "- Local Install Partition: $localFilesSize MB"
 
-    # Diskpart script for the main disk (DiskC)
-    $diskPartScriptC = @"
+        # Diskpart script for the main disk (DiskC)
+        $diskPartScriptC = @"
 select disk $DiskC
 clean
 convert gpt
@@ -429,10 +534,10 @@ assign letter=E
 exit
 "@
 
-    # Diskpart script for the secondary disk (DiskD)
-    Write-Host "Partitioning Secondary Disk (DiskD) as a single partition:" -ForegroundColor Green
+        # Diskpart script for the secondary disk (DiskD)
+        Write-Host "Partitioning Secondary Disk (DiskD) as a single partition:" -ForegroundColor Green
 
-    $diskPartScriptD = @"
+        $diskPartScriptD = @"
 select disk $DiskD
 clean
 convert gpt
@@ -442,17 +547,21 @@ assign letter=D
 exit
 "@
 
-    # Save the Diskpart scripts
-    $scriptPathC = "$env:TEMP\diskpart_script_c.txt"
-    $diskPartScriptC | Out-File -FilePath $scriptPathC -Encoding ASCII
-    $scriptPathD = "$env:TEMP\diskpart_script_d.txt"
-    $diskPartScriptD | Out-File -FilePath $scriptPathD -Encoding ASCII
+        # Save the Diskpart scripts
+        $scriptPathC = "$env:TEMP\diskpart_script_c.txt"
+        $diskPartScriptC | Out-File -FilePath $scriptPathC -Encoding ASCII
+        $scriptPathD = "$env:TEMP\diskpart_script_d.txt"
+        $diskPartScriptD | Out-File -FilePath $scriptPathD -Encoding ASCII
 
-    # Run Diskpart for both disks
-    Start-Process "diskpart.exe" -ArgumentList "/s $scriptPathC" -Wait
-    Start-Process "diskpart.exe" -ArgumentList "/s $scriptPathD" -Wait
+        # Run Diskpart for both disks
+        Start-Process "diskpart.exe" -ArgumentList "/s $scriptPathC" -Wait
+        Start-Process "diskpart.exe" -ArgumentList "/s $scriptPathD" -Wait
 
-    Write-Host "Partitioning complete. Disk $DiskC has been partitioned as the primary drive with multiple partitions. Disk $DiskD is formatted as a single partition." -ForegroundColor Green
+        Write-Host "Partitioning complete. Disk $DiskC has been partitioned as the primary drive with multiple partitions. Disk $DiskD is formatted as a single partition." -ForegroundColor Green
+    }
+    finally {
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+    }
 }
 
 function Invoke-DownloadWithRetry {
@@ -491,59 +600,67 @@ function Invoke-DownloadWithRetry {
         [string] $Path
     )
 
-    if (-not $Path) {
-        $invalidChars = [IO.Path]::GetInvalidFileNameChars() -join ''
-        $re = "[{0}]" -f [RegEx]::Escape($invalidChars)
-        $fileName = [IO.Path]::GetFileName($Url) -replace $re
-
-        if ([String]::IsNullOrEmpty($fileName)) {
-            $fileName = [System.IO.Path]::GetRandomFileName()
-        }
-        $Path = Join-Path -Path "${env:Temp}" -ChildPath $fileName
-    }
-
-    Write-Host "Downloading package from $Url to $Path..."
-    #Write-Log -message ('{0} :: Downloading {1} to {2} - {3:o}' -f $($MyInvocation.MyCommand.Name), $url, $path, (Get-Date).ToUniversalTime()) -severity 'DEBUG'
-
-    $interval = 30
-    $downloadStartTime = Get-Date
-    for ($retries = 20; $retries -gt 0; $retries--) {
+    $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionInvocationId = [guid]::NewGuid()
+    if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
     try {
-        $attemptStartTime = Get-Date
+        if (-not $Path) {
+            $invalidChars = [IO.Path]::GetInvalidFileNameChars() -join ''
+            $re = "[{0}]" -f [RegEx]::Escape($invalidChars)
+            $fileName = [IO.Path]::GetFileName($Url) -replace $re
 
-        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $Path
-
-        $attemptSeconds = [math]::Round(($(Get-Date) - $attemptStartTime).TotalSeconds, 2)
-        Write-Host "Package downloaded in $attemptSeconds seconds"
-        #Write-Log -message ('{0} :: Package downloaded in {1} seconds - {2:o}' -f $($MyInvocation.MyCommand.Name), $attemptSeconds, (Get-Date).ToUniversalTime()) -severity 'DEBUG'
-        break
-    }
-        catch {
-            $attemptSeconds = [math]::Round(($(Get-Date) - $attemptStartTime).TotalSeconds, 2)
-            Write-Warning "Package download failed in $attemptSeconds seconds"
-            #Write-Log -message ('{0} :: Package download failed in {1} seconds - {2:o}' -f $($MyInvocation.MyCommand.Name), $attemptSeconds, (Get-Date).ToUniversalTime()) -severity 'DEBUG'
-
-            Write-Warning $_.Exception.Message
-
-            if ($_.Exception.InnerException.Response.StatusCode -eq [System.Net.HttpStatusCode]::NotFound) {
-                Write-Warning "Request returned 404 Not Found. Aborting download."
-                #Write-Log -message ('{0} :: Request returned 404 Not Found. Aborting download. - {1:o}' -f $($MyInvocation.MyCommand.Name), (Get-Date).ToUniversalTime()) -severity 'DEBUG'
-                $retries = 0
+            if ([String]::IsNullOrEmpty($fileName)) {
+                $fileName = [System.IO.Path]::GetRandomFileName()
             }
+            $Path = Join-Path -Path "${env:Temp}" -ChildPath $fileName
         }
 
-        if ($retries -le 1) {
-            $totalSeconds = [math]::Round(($(Get-Date) - $downloadStartTime).TotalSeconds, 2)
-            throw "Package download failed after $totalSeconds seconds"
+        Write-Host "Downloading package from $Url to $Path..."
+        #Write-Log -message ('{0} :: Downloading {1} to {2} - {3:o}' -f $($MyInvocation.MyCommand.Name), $url, $path, (Get-Date).ToUniversalTime()) -severity 'DEBUG'
+
+        $interval = 30
+        $downloadStartTime = Get-Date
+        for ($retries = 20; $retries -gt 0; $retries--) {
+        try {
+            $attemptStartTime = Get-Date
+
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $Path
+
+            $attemptSeconds = [math]::Round(($(Get-Date) - $attemptStartTime).TotalSeconds, 2)
+            Write-Host "Package downloaded in $attemptSeconds seconds"
+            #Write-Log -message ('{0} :: Package downloaded in {1} seconds - {2:o}' -f $($MyInvocation.MyCommand.Name), $attemptSeconds, (Get-Date).ToUniversalTime()) -severity 'DEBUG'
+            break
+        }
+            catch {
+                $attemptSeconds = [math]::Round(($(Get-Date) - $attemptStartTime).TotalSeconds, 2)
+                Write-Warning "Package download failed in $attemptSeconds seconds"
+                #Write-Log -message ('{0} :: Package download failed in {1} seconds - {2:o}' -f $($MyInvocation.MyCommand.Name), $attemptSeconds, (Get-Date).ToUniversalTime()) -severity 'DEBUG'
+
+                Write-Warning $_.Exception.Message
+
+                if ($_.Exception.InnerException.Response.StatusCode -eq [System.Net.HttpStatusCode]::NotFound) {
+                    Write-Warning "Request returned 404 Not Found. Aborting download."
+                    #Write-Log -message ('{0} :: Request returned 404 Not Found. Aborting download. - {1:o}' -f $($MyInvocation.MyCommand.Name), (Get-Date).ToUniversalTime()) -severity 'DEBUG'
+                    $retries = 0
+                }
+            }
+
+            if ($retries -le 1) {
+                $totalSeconds = [math]::Round(($(Get-Date) - $downloadStartTime).TotalSeconds, 2)
+                throw "Package download failed after $totalSeconds seconds"
+            }
+
+            Write-Warning "Waiting $interval seconds before retrying (retries left: $retries)..."
+            #Write-Log -message ('{0} :: Waiting {1} seconds before retrying (retries left: {2})... - {3:o}' -f $($MyInvocation.MyCommand.Name), $interval, $retries, (Get-Date).ToUniversalTime()) -severity 'DEBUG'
+            Start-Sleep -Seconds $interval
         }
 
-        Write-Warning "Waiting $interval seconds before retrying (retries left: $retries)..."
-        #Write-Log -message ('{0} :: Waiting {1} seconds before retrying (retries left: {2})... - {3:o}' -f $($MyInvocation.MyCommand.Name), $interval, $retries, (Get-Date).ToUniversalTime()) -severity 'DEBUG'
-        Start-Sleep -Seconds $interval
+        return $Path
     }
-
-    return $Path
+    finally {
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+    }
 }
 
 function Invoke-DownloadWithRetryGithub {
@@ -583,149 +700,181 @@ function Invoke-DownloadWithRetryGithub {
         [string] $PAT
     )
 
-    if (-not $Path) {
-        $invalidChars = [IO.Path]::GetInvalidFileNameChars() -join ''
-        $re = "[{0}]" -f [RegEx]::Escape($invalidChars)
-        $fileName = [IO.Path]::GetFileName($Url) -replace $re
+    $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionInvocationId = [guid]::NewGuid()
+    if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
+    try {
+        if (-not $Path) {
+            $invalidChars = [IO.Path]::GetInvalidFileNameChars() -join ''
+            $re = "[{0}]" -f [RegEx]::Escape($invalidChars)
+            $fileName = [IO.Path]::GetFileName($Url) -replace $re
 
-        if ([String]::IsNullOrEmpty($fileName)) {
-            $fileName = [System.IO.Path]::GetRandomFileName()
+            if ([String]::IsNullOrEmpty($fileName)) {
+                $fileName = [System.IO.Path]::GetRandomFileName()
+            }
+            $Path = Join-Path -Path "${env:Temp}" -ChildPath $fileName
         }
-        $Path = Join-Path -Path "${env:Temp}" -ChildPath $fileName
-    }
 
-    Write-Host "Downloading package from $Url to $Path..."
-    #Write-Log -message ('{0} :: Downloading {1} to {2} - {3:o}' -f $($MyInvocation.MyCommand.Name), $url, $path, (Get-Date).ToUniversalTime()) -severity 'DEBUG'
+        Write-Host "Downloading package from $Url to $Path..."
+        #Write-Log -message ('{0} :: Downloading {1} to {2} - {3:o}' -f $($MyInvocation.MyCommand.Name), $url, $path, (Get-Date).ToUniversalTime()) -severity 'DEBUG'
 
-    $interval = 30
-    $downloadStartTime = Get-Date
-    $PATrefreshed = $false
-    for ($retries = 20; $retries -gt 0; $retries--) {
-        try {
-            $attemptStartTime = Get-Date
-            $webClient = New-Object System.Net.WebClient
-            $webClient.Headers.Add("Accept", "application/vnd.github+json")
-            $webClient.Headers.Add("Authorization", "Bearer $($PAT)")
-            $webClient.Headers.Add("X-GitHub-Api-Version", "2022-11-28")
-            $webClient.DownloadFile($Url, $Path)
-            $attemptSeconds = [math]::Round(($(Get-Date) - $attemptStartTime).TotalSeconds, 2)
-            Write-Host "Package downloaded in $attemptSeconds seconds"
-            #Write-Log -message ('{0} :: Package downloaded in {1} seconds - {2:o}' -f $($MyInvocation.MyCommand.Name), $attemptSeconds, (Get-Date).ToUniversalTime()) -severity 'DEBUG'
-            break
-        }
-        catch {
-            $attemptSeconds = [math]::Round(($(Get-Date) - $attemptStartTime).TotalSeconds, 2)
-            Write-Warning "Package download failed in $attemptSeconds seconds"
-            #Write-Log -message ('{0} :: Package download failed in {1} seconds - {2:o}' -f $($MyInvocation.MyCommand.Name), $attemptSeconds, (Get-Date).ToUniversalTime()) -severity 'DEBUG'
+        $interval = 30
+        $downloadStartTime = Get-Date
+        $PATrefreshed = $false
+        for ($retries = 20; $retries -gt 0; $retries--) {
+            try {
+                $attemptStartTime = Get-Date
+                $webClient = New-Object System.Net.WebClient
+                $webClient.Headers.Add("Accept", "application/vnd.github+json")
+                $webClient.Headers.Add("Authorization", "Bearer $($PAT)")
+                $webClient.Headers.Add("X-GitHub-Api-Version", "2022-11-28")
+                $webClient.DownloadFile($Url, $Path)
+                $attemptSeconds = [math]::Round(($(Get-Date) - $attemptStartTime).TotalSeconds, 2)
+                Write-Host "Package downloaded in $attemptSeconds seconds"
+                #Write-Log -message ('{0} :: Package downloaded in {1} seconds - {2:o}' -f $($MyInvocation.MyCommand.Name), $attemptSeconds, (Get-Date).ToUniversalTime()) -severity 'DEBUG'
+                break
+            }
+            catch {
+                $attemptSeconds = [math]::Round(($(Get-Date) - $attemptStartTime).TotalSeconds, 2)
+                Write-Warning "Package download failed in $attemptSeconds seconds"
+                #Write-Log -message ('{0} :: Package download failed in {1} seconds - {2:o}' -f $($MyInvocation.MyCommand.Name), $attemptSeconds, (Get-Date).ToUniversalTime()) -severity 'DEBUG'
 
-            Write-Warning $_.Exception.Message
+                Write-Warning $_.Exception.Message
 
-            if ($_.Exception.InnerException.Response.StatusCode -eq [System.Net.HttpStatusCode]::NotFound) {
-                ## A 404 here is usually an expired PAT rather than a missing file, because
-                ## GitHub returns 404 instead of 401 for a bad bearer token. Refresh pat.txt
-                ## from the Deployment Share once and retry before giving up on the file.
-                if (-Not $PATrefreshed) {
-                    $PATrefreshed = $true
-                    Write-Warning "Request returned 404 Not Found. This is often an expired PAT. Refreshing PAT from the Deployment Share."
-                    #Write-Log -message ('{0} :: Request returned 404 Not Found. Refreshing PAT from the Deployment Share. - {1:o}' -f $($MyInvocation.MyCommand.Name), (Get-Date).ToUniversalTime()) -severity 'DEBUG'
+                if ($_.Exception.InnerException.Response.StatusCode -eq [System.Net.HttpStatusCode]::NotFound) {
+                    ## A 404 here is usually an expired PAT rather than a missing file, because
+                    ## GitHub returns 404 instead of 401 for a bad bearer token. Refresh pat.txt
+                    ## from the Deployment Share once and retry before giving up on the file.
+                    if (-Not $PATrefreshed) {
+                        $PATrefreshed = $true
+                        Write-Warning "Request returned 404 Not Found. This is often an expired PAT. Refreshing PAT from the Deployment Share."
+                        #Write-Log -message ('{0} :: Request returned 404 Not Found. Refreshing PAT from the Deployment Share. - {1:o}' -f $($MyInvocation.MyCommand.Name), (Get-Date).ToUniversalTime()) -severity 'DEBUG'
 
-                    $refreshed_PAT = Update-PATSecret
+                        $refreshed_PAT = Update-PATSecret
 
-                    if ([string]::IsNullOrWhiteSpace($refreshed_PAT)) {
-                        Write-Warning "PAT could not be refreshed. Aborting download."
-                        $retries = 0
-                    }
-                    elseif (($PAT -join '').Trim() -eq $refreshed_PAT) {
-                        Write-Warning "Refreshed PAT matches the PAT that just failed. The PAT on the Deployment Share is stale and needs to be replaced. Aborting download."
-                        $retries = 0
+                        if ([string]::IsNullOrWhiteSpace($refreshed_PAT)) {
+                            Write-Warning "PAT could not be refreshed. Aborting download."
+                            $retries = 0
+                        }
+                        elseif (($PAT -join '').Trim() -eq $refreshed_PAT) {
+                            Write-Warning "Refreshed PAT matches the PAT that just failed. The PAT on the Deployment Share is stale and needs to be replaced. Aborting download."
+                            $retries = 0
+                        }
+                        else {
+                            Write-Host "PAT refreshed. Retrying download."
+                            $PAT = $refreshed_PAT
+                            continue
+                        }
                     }
                     else {
-                        Write-Host "PAT refreshed. Retrying download."
-                        $PAT = $refreshed_PAT
-                        continue
+                        Write-Warning "Request returned 404 Not Found after refreshing the PAT. Aborting download."
+                        #Write-Log -message ('{0} :: Request returned 404 Not Found after refreshing the PAT. Aborting download. - {1:o}' -f $($MyInvocation.MyCommand.Name), (Get-Date).ToUniversalTime()) -severity 'DEBUG'
+                        $retries = 0
                     }
                 }
-                else {
-                    Write-Warning "Request returned 404 Not Found after refreshing the PAT. Aborting download."
-                    #Write-Log -message ('{0} :: Request returned 404 Not Found after refreshing the PAT. Aborting download. - {1:o}' -f $($MyInvocation.MyCommand.Name), (Get-Date).ToUniversalTime()) -severity 'DEBUG'
-                    $retries = 0
-                }
             }
+
+            if ($retries -eq 0) {
+                $totalSeconds = [math]::Round(($(Get-Date) - $downloadStartTime).TotalSeconds, 2)
+                throw "Package download failed after $totalSeconds seconds"
+            }
+
+            Write-Warning "Waiting $interval seconds before retrying (retries left: $retries)..."
+            #Write-Log -message ('{0} :: Waiting {1} seconds before retrying (retries left: {2})... - {3:o}' -f $($MyInvocation.MyCommand.Name), $interval, $retries, (Get-Date).ToUniversalTime()) -severity 'DEBUG'
+            Start-Sleep -Seconds $interval
         }
 
-        if ($retries -eq 0) {
-            $totalSeconds = [math]::Round(($(Get-Date) - $downloadStartTime).TotalSeconds, 2)
-            throw "Package download failed after $totalSeconds seconds"
-        }
-
-        Write-Warning "Waiting $interval seconds before retrying (retries left: $retries)..."
-        #Write-Log -message ('{0} :: Waiting {1} seconds before retrying (retries left: {2})... - {3:o}' -f $($MyInvocation.MyCommand.Name), $interval, $retries, (Get-Date).ToUniversalTime()) -severity 'DEBUG'
-        Start-Sleep -Seconds $interval
+        return $Path
     }
-
-    return $Path
+    finally {
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+    }
 }
 
 function Resolve-DeploymentHostname {
     param([Parameter(Mandatory)][string[]]$IPAddresses)
 
-    $names = @(foreach ($address in ($IPAddresses | Select-Object -Unique)) {
-        try {
-            Resolve-DnsName -Name $address -Server '10.48.75.120' -Type PTR -ErrorAction Stop |
-                Select-Object -ExpandProperty NameHost -ErrorAction Stop
+    $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionInvocationId = [guid]::NewGuid()
+    if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
+    try {
+        $names = @(foreach ($address in ($IPAddresses | Select-Object -Unique)) {
+            try {
+                Resolve-DnsName -Name $address -Server '10.48.75.120' -Type PTR -ErrorAction Stop |
+                    Select-Object -ExpandProperty NameHost -ErrorAction Stop
+            }
+            catch { Write-Warning "Reverse DNS failed for ${address}: $_" }
+        })
+        $names = @($names | ForEach-Object { ([string]$_).TrimEnd('.').ToLowerInvariant() } | Select-Object -Unique)
+        # WinPE's temporary name must not compete with the provisioned DNS hostname.
+        $names = @($names | Where-Object { $_ -notmatch '^minint-' })
+        if ($names.Count -ne 1 -or $names[0] -notmatch '^[A-Za-z0-9][A-Za-z0-9-]*\.[A-Za-z0-9.-]+$') {
+            throw "Expected one deployment hostname for IP addresses [$($IPAddresses -join ', ')]; found [$($names -join ', ')]."
         }
-        catch { Write-Warning "Reverse DNS failed for ${address}: $_" }
-    })
-    $names = @($names | ForEach-Object { ([string]$_).TrimEnd('.').ToLowerInvariant() } | Select-Object -Unique)
-    # WinPE's temporary name must not compete with the provisioned DNS hostname.
-    $names = @($names | Where-Object { $_ -notmatch '^minint-' })
-    if ($names.Count -ne 1 -or $names[0] -notmatch '^[A-Za-z0-9][A-Za-z0-9-]*\.[A-Za-z0-9.-]+$') {
-        throw "Expected one deployment hostname for IP addresses [$($IPAddresses -join ', ')]; found [$($names -join ', ')]."
+        return $names[0]
     }
-    return $names[0]
+    finally {
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+    }
 }
 
 function Get-DeploymentPool {
     param($Config, [string]$NodeName, [string]$RecoveryPool, [string]$SkipReason)
 
-    $nodePools = @($Config.pools | Where-Object { $_.nodes -contains $NodeName })
-    $knownBad = $NodeName -and (@($Config['Known-BAD'].Values | ForEach-Object { $_ }) -contains $NodeName)
+    $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionInvocationId = [guid]::NewGuid()
+    if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
+    try {
+        $nodePools = @($Config.pools | Where-Object { $_.nodes -contains $NodeName })
+        $knownBad = $NodeName -and (@($Config['Known-BAD'].Values | ForEach-Object { $_ }) -contains $NodeName)
 
-    $reason = if ($SkipReason) { $SkipReason }
-    elseif ($knownBad) {
-        "$NodeName is listed in Known-BAD. Repair the node and return it to a worker pool before redeploying."
-    }
-    elseif (-not $NodeName) {
-        'No usable deployment hostname. Fix reverse DNS before redeploying.'
-    }
-    elseif ($nodePools.Count -ne 1) {
-        "$NodeName must belong to exactly one worker pool. Correct pools.yml before redeploying."
-    }
+        $reason = if ($SkipReason) { $SkipReason }
+        elseif ($knownBad) {
+            "$NodeName is listed in Known-BAD. Repair the node and return it to a worker pool before redeploying."
+        }
+        elseif (-not $NodeName) {
+            'No usable deployment hostname. Fix reverse DNS before redeploying.'
+        }
+        elseif ($nodePools.Count -ne 1) {
+            "$NodeName must belong to exactly one worker pool. Correct pools.yml before redeploying."
+        }
 
-    if (-not $reason) {
-        return [pscustomobject]@{ Pool = $nodePools[0]; SkipReason = $reason }
-    }
+        if (-not $reason) {
+            return [pscustomobject]@{ Pool = $nodePools[0]; SkipReason = $reason }
+        }
 
-    $poolName = $RecoveryPool
-    if (-not $poolName -and $NodeName -match '^(.+)-[0-9]+$') {
-        $poolName = $Config.defaults.recovery_pools_by_prefix[$Matches[1]]
-    }
-    if (-not $poolName) { $poolName = $Config.defaults.recovery_pool }
+        $poolName = $RecoveryPool
+        if (-not $poolName -and $NodeName -match '^(.+)-[0-9]+$') {
+            $poolName = $Config.defaults.recovery_pools_by_prefix[$Matches[1]]
+        }
+        if (-not $poolName) { $poolName = $Config.defaults.recovery_pool }
 
-    $fallback = @($Config.pools | Where-Object { $_.name -eq $poolName })
-    if ($fallback.Count -ne 1 -or -not $fallback[0].image) {
-        throw "Recovery pool '$poolName' must identify exactly one pool with an image in pools.yml."
+        $fallback = @($Config.pools | Where-Object { $_.name -eq $poolName })
+        if ($fallback.Count -ne 1 -or -not $fallback[0].image) {
+            throw "Recovery pool '$poolName' must identify exactly one pool with an image in pools.yml."
+        }
+        return [pscustomobject]@{ Pool = $fallback[0]; SkipReason = $reason }
     }
-    return [pscustomobject]@{ Pool = $fallback[0]; SkipReason = $reason }
+    finally {
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+    }
 }
 
 function Read-DeploymentSecrets {
     param([string]$Path)
-    $yaml = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 -ErrorAction Stop
-    $secrets = ConvertFrom-Yaml $yaml -ErrorAction Stop
-    $password = [string]$secrets.win_adminpw
-    if ([string]::IsNullOrWhiteSpace($password)) { throw 'win_adminpw is missing from the deployment secrets.' }
-    return [pscustomobject]@{ Yaml = $yaml; AdminPassword = $password }
+    $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionInvocationId = [guid]::NewGuid()
+    if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
+    try {
+        $yaml = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 -ErrorAction Stop
+        $secrets = ConvertFrom-Yaml $yaml -ErrorAction Stop
+        $password = [string]$secrets.win_adminpw
+        if ([string]::IsNullOrWhiteSpace($password)) { throw 'win_adminpw is missing from the deployment secrets.' }
+        return [pscustomobject]@{ Yaml = $yaml; AdminPassword = $password }
+    }
+    finally {
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId }
+    }
 }
 
 ## Get node name
@@ -914,6 +1063,25 @@ Write-Host "Partition labeling check and adjustments complete."
 # Restrict it before inspecting or reusing any cached content.
 Protect-ProvisioningDrive -Fresh:(-not $skipPartitioning)
 
+try {
+    New-Item -ItemType Directory -Path $timingDirectory -Force -ErrorAction Stop | Out-Null
+    Get-ChildItem -LiteralPath $timingDirectory -Filter '*.jsonl' -File -ErrorAction Stop |
+        Rename-Item -NewName { $_.BaseName + '.jsonl.archived' } -ErrorAction Stop
+    # Stage the writer from the same pinned revision as the other deploy scripts.
+    $download = Join-Path 'X:\working' 'Write-DeploymentTiming.ps1'
+    Invoke-WebRequest -UseBasicParsing -Uri "$deployAssets/Write-DeploymentTiming.ps1" -OutFile $download -TimeoutSec 5 -ErrorAction Stop
+    Copy-Item -LiteralPath $download -Destination $timingScript -Force -ErrorAction Stop
+    & $timingScript -Event os_deploy_start -Timestamp $deployStartedUtc -DeploymentId ([guid]::NewGuid()) -Node $shortname -Pool $WorkerPool -Image $neededImage
+    foreach ($timing in $pendingFunctionTimings) {
+        & $timingScript @timing
+    }
+    $pendingFunctionTimings.Clear()
+    $timingReady = $true
+}
+catch {
+    Write-Warning "Could not initialize deployment timing: $($_.Exception.Message)"
+}
+
 ## Show if needed
 #<#
 foreach ($partition in $partitions) {
@@ -956,18 +1124,16 @@ $local_app = $local_install + "applications"
 # needed WIM to be absent, so a same-image redeploy reuses the cached WIM. (Get-Bootstrap +
 # pools.yml are refreshed separately from GitHub, so skipping the resync doesn't stale those;
 # on an image change the new WIM name is absent -> resync replaces the old media
-# while preserving fleetbench history.)
+# while preserving fleetbench and timing history.)
 $needWim = Join-Path $OS_files "$neededImage.wim"
 $needWimHash = "$needWim.sha256"
-$deployTiming.media_cache_hit = $true
 if ((!(Test-Path $setup)) -and ((!(Test-Path $needWim)) -or (!(Test-Path $needWimHash)))) {
-    $deployTiming.media_cache_hit = $false
     Write-Host "Install files wrong or missing."
     Write-Host "Will resync files."
     if ((Get-ChildItem -Path $local_install -Force).Count -gt 0) {
         Write-Host Wrong install files - REMOVING
         Get-ChildItem -LiteralPath $local_install -Force -ErrorAction SilentlyContinue |
-            Where-Object { $_.Name -ne 'fleetbench' } |
+            Where-Object { $_.Name -notin 'fleetbench', 'deployment-timing' } |
             Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
     }
 
@@ -980,9 +1146,10 @@ if ((!(Test-Path $setup)) -and ((!(Test-Path $needWim)) -or (!(Test-Path $needWi
     New-Item -ItemType Directory $local_yaml_dir  | Out-Null
 
     Write-host "Copying $source_install to $local_install"
-    $deployTiming.media_copy_start_utc = [DateTime]::UtcNow.ToString('o')
+    Write-Timing media_copy_start
     Copy-Item -Path $source_install -Destination $local_install -Recurse -Force
-    $deployTiming.media_copy_end_utc = [DateTime]::UtcNow.ToString('o')
+    $copyResult = if ($?) { 'success' } else { 'failed' }
+    Write-Timing media_copy_end media_copy_start $copyResult
     Write-host "Copying $source_scripts to $local_scripts"
     Copy-Item -Path $source_scripts $local_scripts -Recurse -Force
     Write-host "Copying $source_app\* to $local_app"
@@ -991,6 +1158,7 @@ if ((!(Test-Path $setup)) -and ((!(Test-Path $needWim)) -or (!(Test-Path $needWi
 }
 else {
     Write-Host "Local installation image is good. No image resync needed."
+    Write-Timing media_cache_hit
 }
 
 Remove-PSDrive -Name Z -Scope Global -Force -ErrorAction SilentlyContinue
@@ -1037,6 +1205,18 @@ $content2 = (Get-Content -Path $unattend -Raw).
 $unattendXml = New-Object System.Xml.XmlDocument
 $unattendXml.PreserveWhitespace = $true
 $unattendXml.LoadXml($content2)
+if ((Test-Path -LiteralPath $setup) -and (Test-Path -LiteralPath $timingScript -PathType Leaf)) {
+    $runSync = $unattendXml.SelectSingleNode("//*[local-name()='settings' and @pass='specialize']//*[local-name()='RunSynchronous']")
+    $firstCommand = $runSync.SelectSingleNode("*[local-name()='RunSynchronousCommand'][1]")
+    $timingCommand = $firstCommand.CloneNode($true)
+    foreach ($order in $runSync.SelectNodes("*[local-name()='RunSynchronousCommand']/*[local-name()='Order']")) {
+        $order.InnerText = [string]([int]$order.InnerText + 1)
+    }
+    $timingCommand.SelectSingleNode("*[local-name()='Order']").InnerText = '1'
+    $timingCommand.SelectSingleNode("*[local-name()='Path']").InnerText =
+        'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File D:\deployment-timing\Write-DeploymentTiming.ps1 -Event image_apply_end -Since image_apply_start -Detail setup-specialize'
+    [void]$runSync.InsertBefore($timingCommand, $firstCommand)
+}
 if ($bootstrapSkipReason) {
     # Register the recovery task in specialize so SSH can start after Setup without an automatic logon.
     foreach ($name in 'AutoLogon', 'AdministratorPassword', 'FirstLogonCommands') {
@@ -1045,7 +1225,8 @@ if ($bootstrapSkipReason) {
     }
     $runSync = $unattendXml.SelectSingleNode("//*[local-name()='settings' and @pass='specialize']//*[local-name()='RunSynchronous']")
     $recoveryCommand = $runSync.SelectSingleNode("*[local-name()='RunSynchronousCommand'][last()]").CloneNode($true)
-    $recoveryCommand.SelectSingleNode("*[local-name()='Order']").InnerText = '3'
+    $recoveryOrder = $recoveryCommand.SelectSingleNode("*[local-name()='Order']")
+    $recoveryOrder.InnerText = [string]([int]$recoveryOrder.InnerText + 1)
     $recoveryCommand.SelectSingleNode("*[local-name()='Path']").InnerText =
         'schtasks.exe /Create /TN ConfigureRecoverySSH /SC ONSTART /RU SYSTEM /DELAY 0001:00 /TR "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File D:\scripts\Get-Bootstrap.ps1" /F'
     $recoveryCommand.SelectSingleNode("*[local-name()='WillReboot']").InnerText = 'Always'
@@ -1068,9 +1249,6 @@ Copy-Item -Path pools.yml $local_yaml -Force -ErrorAction Stop
 
 Set-Location -Path $OS_files
 Write-Host "Initializing OS installation."
-$deployTiming.node = $shortname
-$deployTiming.pool = $WorkerPool
-$deployTiming.image = $neededImage
 
 if (Test-Path $setup) {
     if (Get-ChildItem -Path C:\ -Force) {
@@ -1083,9 +1261,7 @@ if (Test-Path $setup) {
     Copy-Item -LiteralPath $cleanupScript -Destination $cleanupDestination -Force -ErrorAction Stop
     Write-Host Running: Start-Process -FilePath $setup -ArgumentList "/unattend:$unattend"
     Write-Host (Get-DeploySendoff)
-    $deployTiming.install_method = 'setup'
-    $deployTiming.install_start_utc = [DateTime]::UtcNow.ToString('o')
-    Save-DeploymentTiming $deployTiming
+    Write-Timing image_apply_start -Detail setup
     Start-Process -FilePath $setup -ArgumentList "/unattend:$unattend"
 }
 else {
@@ -1126,12 +1302,11 @@ else {
     Format-Volume -DriveLetter C -FileSystem NTFS -Force -Confirm:$false -ErrorAction Stop | Out-Null
 
     Write-Host "== DISM /Apply-Image '$wim' (index 1) -> $winVol\ =="
-    $deployTiming.install_method = 'dism'
-    $deployTiming.install_start_utc = [DateTime]::UtcNow.ToString('o')
-    Save-DeploymentTiming $deployTiming
+    Write-Timing image_apply_start -Detail dism
     dism.exe /Apply-Image /ImageFile:"$wim" /Index:1 /ApplyDir:"$winVol\"
-    if ($LASTEXITCODE -ne 0) { throw "DISM /Apply-Image failed rc=$LASTEXITCODE" }
-    $deployTiming.image_applied_utc = [DateTime]::UtcNow.ToString('o')
+    $applyExitCode = $LASTEXITCODE
+    Write-Timing image_apply_end image_apply_start "dism exit=$applyExitCode"
+    if ($applyExitCode -ne 0) { throw "DISM /Apply-Image failed rc=$applyExitCode" }
 
     ## --- Deterministically set the node name in the OFFLINE image registry ---
     ## Do it HERE in WinPE (before the OS ever boots) so the very first boot already comes up
@@ -1268,7 +1443,6 @@ exit /b 0
 
     Write-Host "Baked WIM applied. Rebooting into the deployed OS. $(Get-DeploySendoff)"
     Start-Sleep -Seconds 5
-    $deployTiming.winpe_reboot_utc = [DateTime]::UtcNow.ToString('o')
-    Save-DeploymentTiming $deployTiming
+    Write-Timing winpe_reboot image_apply_end
     wpeutil reboot
 }
