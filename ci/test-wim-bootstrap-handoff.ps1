@@ -24,17 +24,17 @@ $deployRoot = Join-Path $root 'provisioners/windows/MDC1Windows'
     function Test-Path { $false }; function Get-ChildItem { }; function Remove-Item { }; function Write-Log { }
     $originalName = $env:COMPUTERNAME
     try {
-        $env:COMPUTERNAME = 'T-NUC12-003'
+        $env:COMPUTERNAME = 'NUC13-018'
         1..2 | ForEach-Object {
             Remove-ProvisioningSecrets
             if ($values.Count -ne 2 -or $values.AutoAdminLogon -cne '0' -or $values.Shell -ne 'explorer.exe') {
                 throw 'Setup sign-in state was not cleared safely.'
             }
         }
-        $env:COMPUTERNAME = 'T-NUC12-002'
+        $env:COMPUTERNAME = 'T-NUC12-003'
         $values.DefaultPassword = 'fixture'; $values.AutoLogonSID = 'unchanged'
         Remove-ProvisioningSecrets
-        if ($values.ContainsKey('DefaultPassword') -or $values.AutoLogonSID -ne 'unchanged') { throw 'Canary escaped 003.' }
+        if ($values.ContainsKey('DefaultPassword') -or $values.AutoLogonSID -ne 'unchanged') { throw 'Cleanup reached the control node.' }
     } finally { $env:COMPUTERNAME = $originalName }
 }
 $deploy = Read-Ast (Join-Path $deployRoot 'OS-deploy.ps1')

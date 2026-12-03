@@ -951,7 +951,7 @@ function Remove-ProvisioningSecrets {
         Remove-Item -Force -ErrorAction Stop
 
     $winlogon = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
-    if ($env:COMPUTERNAME -eq 'T-NUC12-003') {
+    if ($env:COMPUTERNAME -eq 'NUC13-018') {
         # Canary: end Setup's Administrator sign-in before generic-worker configures its first task user.
         Set-ItemProperty -Path $winlogon -Name AutoAdminLogon -Value '0' -ErrorAction Stop
         $existing = (Get-Item -LiteralPath $winlogon -ErrorAction Stop).GetValueNames()
@@ -960,7 +960,7 @@ function Remove-ProvisioningSecrets {
                 Remove-ItemProperty -LiteralPath $winlogon -Name $name -ErrorAction Stop
             }
         }
-        Write-Log -Message '003 canary: cleared Setup sign-in state before worker startup.' -severity 'DEBUG'
+        Write-Log -Message '018 round 1: cleared Setup sign-in state before worker startup.' -severity 'DEBUG'
     } else {
         Remove-ItemProperty -Path $winlogon -Name DefaultPassword -ErrorAction SilentlyContinue
         Set-ItemProperty -Path $winlogon -Name AutoAdminLogon -Value '0' -ErrorAction Stop
@@ -976,6 +976,30 @@ function Remove-ProvisioningSecrets {
         throw 'Provisioning secret cleanup left files other than D:\secrets\pat.txt.'
     }
     Write-Log -Message 'Bootstrap-only secrets and populated answer files removed; retained D:\secrets\pat.txt for boot-time GitHub configuration checks.' -severity 'DEBUG'
+}
+
+function Register-SignInObservation {
+    if ($env:COMPUTERNAME -notin 'T-NUC12-003', 'NUC13-018') { return }
+    $observer = {
+        $until = [DateTime]::Parse('EXPIRY').ToUniversalTime()
+        $last = $null
+        while ([DateTime]::UtcNow -lt $until) {
+            $key = Get-Item 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
+            $state = [ordered]@{}
+            foreach ($name in 'AutoAdminLogon', 'DefaultUserName', 'AutoLogonSID', 'AutoLogonCount', 'DefaultDomainName') { $state[$name] = $key.GetValue($name) }
+            $json = $state | ConvertTo-Json -Compress
+            if ($json -ne $last) {
+                Write-EventLog -LogName Application -Source BootStrap -EventId 4 -EntryType Information -Message ('SignInAB :: {0:o} {1}' -f [DateTime]::UtcNow,$json)
+                $last = $json
+            }
+            Start-Sleep -Milliseconds 500
+        }
+        Unregister-ScheduledTask -TaskName SignInAB -Confirm:$false
+    }
+    $code = $observer.ToString().Replace('EXPIRY',[DateTime]::UtcNow.AddHours(1).ToString('o'))
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code))
+    $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument "-NoProfile -NonInteractive -EncodedCommand $encoded"
+    Register-ScheduledTask -TaskName SignInAB -Trigger (New-ScheduledTaskTrigger -AtStartup) -Action $action -User SYSTEM -RunLevel Highest -Force | Out-Null
 }
 
 function Run-Ronin-Run {
@@ -1314,6 +1338,7 @@ If ($stage -ne 'complete') {
     # Install-Drivers
     Set-Ronin-Registry
     Get-Ronin
+    Register-SignInObservation
     Run-Ronin-Run
 }
 exit
