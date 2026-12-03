@@ -45,7 +45,7 @@ pools:
     openvox_version: "8.31.1"
     git_version: "2.56.0.2"
     Description: "NUC12 Hardware Reference Staging/Testing Pool"
-    image: "win11-24H2-NUC-01-16-2025"
+    image: "win11-24h2-hw-20260908-172915"
     # Keep this branch: PXE loads this pool config from the dev ref.
     dev: "relops/ronin-puppet-pr-1539-alpha-pxe"
     src_Organisation: "mozilla-platform-ops"
@@ -105,7 +105,7 @@ pools:
     # Keep this branch: PXE loads this pool config from the dev ref.
     dev: "relops/ronin-puppet-pr-1539-alpha-pxe"
     Description: "NUC12 Hardware Performance Staging/Testing Pool"
-    image: "win11-24H2-NUC-01-16-2025"
+    image: "win11-24h2-hw-20260908-172915"
     src_Organisation: "mozilla-platform-ops"
     src_Repository: "ronin_puppet"
     src_Branch: "perf/windows-facts"
