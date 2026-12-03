@@ -7,6 +7,36 @@ function Read-Ast($Path) {
     return $ast
 }
 $deployRoot = Join-Path $root 'provisioners/windows/MDC1Windows'
+# Run the production cleanup against a mock Winlogon key, never the test host's registry.
+& {
+    $bootstrap = Read-Ast (Join-Path $deployRoot 'bootstrap.ps1')
+    $cleanup = $bootstrap.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Remove-ProvisioningSecrets' }, $true)
+    . ([scriptblock]::Create($cleanup.Extent.Text))
+    $key = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
+    $values = @{ DefaultUserName = 'Administrator'; DefaultDomainName = '.'; DefaultPassword = 'fixture'; AutoAdminLogon = '1'; AutoLogonSID = 'S-1-5-32'; AutoLogonCount = 0; Shell = 'explorer.exe' }
+    $mockKey = [pscustomobject]@{ Values = $values }
+    $mockKey | Add-Member ScriptMethod GetValueNames { @($this.Values.Keys) }
+    function Get-Item($LiteralPath) { if ($LiteralPath -ne $key) { throw 'Wrong registry key' }; $mockKey }
+    function Set-ItemProperty($Path, $Name, $Value) { if ($Path -ne $key) { throw 'Wrong registry key' }; $values[$Name] = $Value }
+    function Remove-ItemProperty([Alias('Path')]$LiteralPath, $Name) {
+        if ($LiteralPath -ne $key -or !$values.ContainsKey($Name)) { throw 'Wrong registry value' }; $values.Remove($Name)
+    }
+    function Test-Path { $false }; function Get-ChildItem { }; function Remove-Item { }; function Write-Log { }
+    $originalName = $env:COMPUTERNAME
+    try {
+        $env:COMPUTERNAME = 'T-NUC12-003'
+        1..2 | ForEach-Object {
+            Remove-ProvisioningSecrets
+            if ($values.Count -ne 2 -or $values.AutoAdminLogon -cne '0' -or $values.Shell -ne 'explorer.exe') {
+                throw 'Setup sign-in state was not cleared safely.'
+            }
+        }
+        $env:COMPUTERNAME = 'T-NUC12-002'
+        $values.DefaultPassword = 'fixture'; $values.AutoLogonSID = 'unchanged'
+        Remove-ProvisioningSecrets
+        if ($values.ContainsKey('DefaultPassword') -or $values.AutoLogonSID -ne 'unchanged') { throw 'Canary escaped 003.' }
+    } finally { $env:COMPUTERNAME = $originalName }
+}
 $deploy = Read-Ast (Join-Path $deployRoot 'OS-deploy.ps1')
 foreach ($name in 'Get-DeploymentPool', 'Read-DeploymentSecrets', 'Update-GetBoot') {
     $definition = $deploy.Find({
