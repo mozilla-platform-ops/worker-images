@@ -48,6 +48,32 @@ function Write-Timing {
     catch { Write-Warning "Could not record deployment timing for '$Event': $($_.Exception.Message)" }
 }
 
+function Move-DeploymentTimingHistory {
+    param([string]$Directory, [Nullable[datetimeoffset]]$ReferenceUtc)
+
+    $archive = Join-Path $Directory 'back'
+    $existingArchive = Get-Item -LiteralPath $archive -Force -ErrorAction SilentlyContinue
+    if ($existingArchive -and ($existingArchive.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw "Deployment timing archive is a reparse point: $archive"
+    }
+    New-Item -ItemType Directory -Path $archive -Force -ErrorAction Stop | Out-Null
+
+    $logName = '^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.jsonl(?:\.(?:archived|windows-clock))?$'
+    Get-ChildItem -LiteralPath $Directory -File -ErrorAction Stop |
+        Where-Object { $_.Name -match $logName -and -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) } |
+        Move-Item -Destination $archive -ErrorAction Stop
+
+    if ($null -ne $ReferenceUtc) {
+        $cutoff = $ReferenceUtc.UtcDateTime.AddDays(-30)
+        Get-ChildItem -LiteralPath $archive -File -ErrorAction Stop |
+            Where-Object {
+                $_.Name -match $logName -and $_.LastWriteTimeUtc -lt $cutoff -and
+                -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint)
+            } |
+            Remove-Item -Force -ErrorAction Stop
+    }
+}
+
 function Copy-LegacyFleetbenchResults {
     param(
         [string]$Source = 'C:\fleetbench',
@@ -1133,16 +1159,8 @@ if ($WorkerPool -eq 'win11-64-24h2-hw-perf-debug') {
 
 try {
     New-Item -ItemType Directory -Path $timingDirectory -Force -ErrorAction Stop | Out-Null
-    Get-ChildItem -LiteralPath $timingDirectory -Filter '*.jsonl' -File -ErrorAction Stop |
-        Rename-Item -NewName { $_.BaseName + '.jsonl.archived' } -ErrorAction Stop
-    # Stage the writer from the same pinned revision as the other deploy scripts.
-    $download = Join-Path 'X:\working' 'Write-DeploymentTiming.ps1'
-    Invoke-WebRequest -UseBasicParsing -Uri "$deployAssets/Write-DeploymentTiming.ps1" -OutFile $download -TimeoutSec 5 -ErrorAction Stop
-    $timingParseErrors = $null
-    [void][System.Management.Automation.Language.Parser]::ParseFile($download, [ref]$null, [ref]$timingParseErrors)
-    if ($timingParseErrors.Count) { throw ($timingParseErrors[0].Message) }
-    Copy-Item -LiteralPath $download -Destination $timingScript -Force -ErrorAction Stop
     $clockVerified = $false
+    $retentionReference = $null
     try {
         $clockScript = Join-Path $timingDirectory 'Get-DeploymentUtc.ps1'
         $download = Join-Path 'X:\working' 'Get-DeploymentUtc.ps1'
@@ -1155,6 +1173,7 @@ try {
             }
             $deployStartedUtc = $reference - $deployTimer.Elapsed
             $clockVerified = $true
+            $retentionReference = $reference
             # Match the installed worker's UTC clock convention before setting WinPE time.
             Set-TimeZone -Id 'UTC' -ErrorAction Stop
             if ([math]::Abs(($reference - [datetimeoffset]::UtcNow).TotalSeconds) -gt 1) {
@@ -1163,6 +1182,15 @@ try {
         }
     }
     catch { Write-Warning "Could not synchronize the WinPE clock: $($_.Exception.Message)" }
+
+    Move-DeploymentTimingHistory -Directory $timingDirectory -ReferenceUtc $retentionReference
+    # Stage the writer from the same pinned revision as the other deploy scripts.
+    $download = Join-Path 'X:\working' 'Write-DeploymentTiming.ps1'
+    Invoke-WebRequest -UseBasicParsing -Uri "$deployAssets/Write-DeploymentTiming.ps1" -OutFile $download -TimeoutSec 5 -ErrorAction Stop
+    $timingParseErrors = $null
+    [void][System.Management.Automation.Language.Parser]::ParseFile($download, [ref]$null, [ref]$timingParseErrors)
+    if ($timingParseErrors.Count) { throw ($timingParseErrors[0].Message) }
+    Copy-Item -LiteralPath $download -Destination $timingScript -Force -ErrorAction Stop
 
     & $timingScript -Event os_deploy_start -Timestamp $deployStartedUtc -DeploymentId ([guid]::NewGuid()) -Node $shortname -Pool $WorkerPool -Image $neededImage -ClockPhase winpe -ClockVerified $clockVerified
     foreach ($pending in $pendingFunctionTimings) {

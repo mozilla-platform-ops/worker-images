@@ -16,6 +16,12 @@ $migration = $deployAst.Find({
 }, $false)
 . ([scriptblock]::Create($migration.Extent.Text))
 
+$retention = $deployAst.Find({
+    param($node)
+    $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Move-DeploymentTimingHistory'
+}, $false)
+. ([scriptblock]::Create($retention.Extent.Text))
+
 $dir = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()))
 try {
     $directory = $dir.FullName
@@ -33,6 +39,31 @@ try {
         throw 'A broken optional timing writer should produce a warning and allow bootstrap to continue.'
     }
     Remove-Item -LiteralPath $timingScript
+
+    $history = (New-Item -ItemType Directory -Path (Join-Path $directory 'history')).FullName
+    $reference = [datetimeoffset]'2026-12-02T21:00:00Z'
+    $recent = "$([guid]::NewGuid()).jsonl"
+    $old = "$([guid]::NewGuid()).jsonl.archived"
+    $sidecar = "$([guid]::NewGuid()).jsonl.windows-clock"
+    foreach ($name in $recent, $old, $sidecar, 'Write-DeploymentTiming.ps1') {
+        Set-Content -LiteralPath (Join-Path $history $name) -Value 'test'
+    }
+    (Get-Item -LiteralPath (Join-Path $history $old)).LastWriteTimeUtc = $reference.AddDays(-31).UtcDateTime
+    (Get-Item -LiteralPath (Join-Path $history $recent)).LastWriteTimeUtc = $reference.AddDays(-30).UtcDateTime
+    Move-DeploymentTimingHistory -Directory $history
+    $archive = Join-Path $history 'back'
+    foreach ($name in $recent, $old, $sidecar) {
+        if ((Test-Path -LiteralPath (Join-Path $history $name)) -or -not (Test-Path -LiteralPath (Join-Path $archive $name))) {
+            throw "Timing history was not moved to back: $name"
+        }
+    }
+    Move-DeploymentTimingHistory -Directory $history -ReferenceUtc $reference
+    if ((Test-Path -LiteralPath (Join-Path $archive $old)) -or
+        -not (Test-Path -LiteralPath (Join-Path $archive $recent)) -or
+        -not (Test-Path -LiteralPath (Join-Path $history 'Write-DeploymentTiming.ps1'))) {
+        throw 'Timing retention removed the wrong files.'
+    }
+    Remove-Item -LiteralPath $history -Recurse -Force
 
     $source = Join-Path $directory 'old'
     $destination = Join-Path $directory 'persistent'
@@ -112,6 +143,9 @@ try {
         if (@($rows | Where-Object event -eq bootstrap_start).Count -ne 1) { throw 'A retry duplicated bootstrap start.' }
         if (($rows | Where-Object event -eq bootstrap_end).duration_seconds -ne 80) { throw 'Wrong bootstrap duration.' }
         if (($rows | Where-Object event -eq image_apply_end).duration_seconds -ne 70) { throw 'Wrong image apply duration.' }
+        if ($rows[-1].elapsed_display -ne '22m 11.25s' -or $rows[-1].duration_display -ne '0m 01.25s') {
+            throw 'Timing displays should show minutes and seconds without losing fractional seconds.'
+        }
         if ($rows[-1].duration_seconds -ne 1.25 -or $rows[-1].elapsed_seconds -ne 1331.25) { throw 'Wrong Generic Worker startup timing.' }
         $copy = $rows | Where-Object event -eq media_copy_end
         $benchmark = $rows | Where-Object event -eq fleetbench_end | Select-Object -Last 1

@@ -21,7 +21,9 @@ started (`elapsed_seconds`). Where a milestone has a matching earlier event,
 `since_event` names it and `duration_seconds` gives the time between them. The log starts at `os_deploy_start` and closes
 at `generic_worker_start`. WinPE saves the entry timestamp as soon as D: is
 available and protected. A new deployment archives the prior timeline on D:
-when the partition is reused.
+when the partition is reused. Before creating a new timeline, WinPE moves old
+logs and clock metadata into `D:\deployment-timing\back` and removes archived
+files older than 30 days when it has verified UTC.
 
 - A media copy records `media_copy_start` and `media_copy_end`. A cached
   image records `media_cache_hit`.
@@ -59,4 +61,6 @@ results on D: and reuses them for 72 hours.
 Search Papertrail for `DeployTiming` and filter by `deployment_id` to follow
 one run. During Puppet bootstrap, Ronin brings up NSClient++ for monitoring
 and configures NXLog to read the entire active timeline from D: and forward
-each new line. Read the UTC field in the payload for the original event time.
+each new line as a readable message. Durations and totals use minutes and
+seconds, for example `2m 08.4s`. The JSON keeps the original UTC timestamp
+and numeric seconds.

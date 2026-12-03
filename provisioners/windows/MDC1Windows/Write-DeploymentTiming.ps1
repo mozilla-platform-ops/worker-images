@@ -18,6 +18,14 @@ param(
     [string]$Directory = 'D:\deployment-timing'
 )
 
+function Format-DeploymentDuration {
+    param([double]$Seconds)
+
+    $minutes = [math]::Floor($Seconds / 60)
+    [string]::Format([Globalization.CultureInfo]::InvariantCulture,
+        '{0}m {1:00.###}s', $minutes, ($Seconds - 60 * $minutes))
+}
+
 $mutex = $null
 $ownsMutex = $false
 $isFunctionEvent = $Event -in 'function_start', 'function_end'
@@ -106,6 +114,8 @@ try {
         }
     }
     if ($Detail) { $record.detail = $Detail }
+    if ($null -ne $record.elapsed_seconds) { $record.elapsed_display = Format-DeploymentDuration $record.elapsed_seconds }
+    if ($null -ne $record.duration_seconds) { $record.duration_display = Format-DeploymentDuration $record.duration_seconds }
 
     $line = $record | ConvertTo-Json -Compress
     # UTF-8 without a BOM, including on Windows PowerShell 5.1.
