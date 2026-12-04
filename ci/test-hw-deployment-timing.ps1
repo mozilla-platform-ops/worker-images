@@ -176,12 +176,14 @@ try {
             & $writer -Directory $directory -Event fleetbench_start -Timestamp $deployStart.AddSeconds(400)
             & $writer -Directory $directory -Event fleetbench_end -Timestamp $deployStart.AddSeconds(1300) -Since fleetbench_start -Detail 'exit=0'
         }
-        & $writer -Directory $directory -Event worker_runner_start -Timestamp $deployStart.AddSeconds(1330) -Since bootstrap_end
-        & $writer -Directory $directory -Event generic_worker_start -Timestamp $deployStart.AddSeconds(1331.25).ToOffset([timespan]::FromHours(-8)) -Since worker_runner_start
+        & $writer -Directory $directory -Event worker_runner_start -Timestamp $deployStart.AddSeconds(1330.25).ToOffset([timespan]::FromHours(-8)) -Since bootstrap_end
+        & $writer -Directory $directory -Event generic_worker_start -Timestamp $deployStart.AddSeconds(1331.25) -Since worker_runner_start
+        & $writer @firstFunction -Event function_end -Timestamp $deployStart.AddSeconds(1332)
         & $writer -Directory $directory -Event worker_runner_start -Timestamp $deployStart.AddSeconds(2000)
 
         $rows = @(Get-Content -LiteralPath $path | ForEach-Object { ConvertFrom-Json -InputObject $_ })
-        if ($rows[0].elapsed_seconds -ne 0 -or $rows[-1].event -ne 'generic_worker_start') { throw 'Wrong first total or final event.' }
+        if ($rows[0].elapsed_seconds -ne 0 -or $rows[-1].event -ne 'worker_runner_start' -or
+            @($rows | Where-Object event -eq worker_runner_start).Count -ne 1) { throw 'Timing must end with the first worker-runner start.' }
         foreach ($row in $rows) {
             $expectedTotal = ([datetimeoffset]$row.utc - $deployStart).TotalSeconds
             if ($row.elapsed_seconds -ne $expectedTotal -or $row.deployment_id -ne $id.ToString()) { throw "Incorrect total or ID for $($row.event)." }
@@ -199,10 +201,10 @@ try {
         if (@($rows | Where-Object event -eq bootstrap_start).Count -ne 1) { throw 'A retry duplicated bootstrap start.' }
         if (($rows | Where-Object event -eq bootstrap_end).duration_seconds -ne 80) { throw 'Wrong bootstrap duration.' }
         if (($rows | Where-Object event -eq image_apply_end).duration_seconds -ne 70) { throw 'Wrong image apply duration.' }
-        if ($rows[-1].elapsed_display -ne '22m 11.25s' -or $rows[-1].duration_display -ne '0m 01.25s') {
+        if ($rows[-1].elapsed_display -ne '22m 10.25s' -or $rows[-1].duration_display -ne '17m 20.25s') {
             throw 'Timing displays should show minutes and seconds without losing fractional seconds.'
         }
-        if ($rows[-1].duration_seconds -ne 1.25 -or $rows[-1].elapsed_seconds -ne 1331.25) { throw 'Wrong Generic Worker startup timing.' }
+        if ($rows[-1].duration_seconds -ne 1040.25 -or $rows[-1].elapsed_seconds -ne 1330.25) { throw 'Wrong worker-runner startup timing.' }
         $copy = $rows | Where-Object event -eq media_copy_end
         $benchmark = $rows | Where-Object event -eq fleetbench_end | Select-Object -Last 1
         if ($cacheHit -and ($copy -or $benchmark)) { throw 'Skipped steps left events in the new deployment.' }
@@ -210,7 +212,11 @@ try {
         Rename-Item -LiteralPath $path -NewName "$id.jsonl.archived"
     }
 
-    foreach ($windowsClockVerified in $false, $true) {
+    $clockScript = Join-Path $directory 'Get-DeploymentUtc.ps1'
+    foreach ($clock in 'invalid_at_bootstrap', 'valid', 'drift_after_bootstrap') {
+        $windowsClockVerified = $clock -ne 'invalid_at_bootstrap'
+        $clockStub = if ($clock -eq 'drift_after_bootstrap') { '[datetimeoffset]::UtcNow.AddHours(-1)' } else { '[datetimeoffset]::UtcNow' }
+        Set-Content -LiteralPath $clockScript -Value $clockStub
         $id = [guid]::NewGuid()
         $path = Join-Path $directory "$id.jsonl"
         & $writer -Directory $directory -Event os_deploy_start -Timestamp $deployStart -DeploymentId $id -ClockPhase winpe -ClockVerified $true
@@ -222,6 +228,14 @@ try {
         if ($last.duration_seconds -ne 6) { throw 'The measured duration was replaced by wall time.' }
         if ($windowsClockVerified -and ($last.elapsed_seconds -ne 130 -or $last.clock_status -ne 'valid')) { throw 'Verified cross-boot total is incorrect.' }
         if (-not $windowsClockVerified -and ($null -ne $last.elapsed_seconds -or $last.clock_status -ne 'unverified')) { throw 'A skewed Windows clock emitted a cross-boot total.' }
+        & $writer -Directory $directory -Event worker_runner_start -Timestamp $windowsStart.AddSeconds(15) -Since bootstrap_end
+        $last = Get-Content -LiteralPath $path -Tail 1 | ConvertFrom-Json
+        if ($clock -eq 'valid' -and ($last.elapsed_seconds -ne 135 -or $last.clock_status -ne 'valid')) {
+            throw 'The final worker-runner total is incorrect.'
+        }
+        if ($clock -ne 'valid' -and ($null -ne $last.elapsed_seconds -or $last.clock_status -ne 'unverified')) {
+            throw 'The final worker-runner total accepted an unverified clock.'
+        }
         Rename-Item -LiteralPath $path -NewName "$id.jsonl.archived"
     }
 

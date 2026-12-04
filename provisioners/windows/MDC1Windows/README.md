@@ -19,7 +19,7 @@ The active deployment timeline is `D:\deployment-timing\<deployment_id>.jsonl`.
 Each line contains the UTC timestamp, the total seconds since OS-deploy
 started (`elapsed_seconds`). Where a milestone has a matching earlier event,
 `since_event` names it and `duration_seconds` gives the time between them. The log starts at `os_deploy_start` and closes
-at `generic_worker_start`. WinPE saves the entry timestamp as soon as D: is
+at `worker_runner_start`. WinPE saves the entry timestamp as soon as D: is
 available and protected. A new deployment archives the prior timeline on D:
 when the partition is reused. Before creating a new timeline, WinPE moves old
 logs and clock metadata into `D:\deployment-timing\back` and removes archived
@@ -35,9 +35,9 @@ files older than 30 days when it has verified UTC.
   `bootstrap_start` and `bootstrap_end` bracket the script through
   completion, including Puppet and any wait before the reboot.
 - Fleetbench records `fleetbench_start` and `fleetbench_end` only when the
-  collector runs. `worker_runner_start` and `generic_worker_start` use
-  Windows process creation times. Startup observes the processes for 30
-  seconds, and the existing watchdog can record a worker that starts later.
+  collector runs. `worker_runner_start` uses the Windows process creation
+  time. Startup observes worker-runner for 30 seconds, and the existing
+  watchdog can record a later start.
 
 PowerShell functions in OS-deploy, Get-Bootstrap, bootstrap, hardware
 MaintainSystem, and the worker watchdog also write `function_start` and
@@ -49,7 +49,7 @@ a start event without an end event.
 
 WinPE queries the MDC1 NTP peer and uses a stopwatch to reconstruct the
 OS-deploy entry time and buffer timestamps recorded before the query.
-Windows checks the same peer at bootstrap and at Generic Worker startup.
+Windows checks the same peer at bootstrap and at worker-runner startup.
 When reference time cannot be verified, the log flags the clock and leaves
 the cross-boot total empty. Stopwatch durations remain available for
 same-boot work.

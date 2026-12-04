@@ -41,12 +41,13 @@ try {
         $start = @{ deployment_id = $DeploymentId; node = $Node; pool = $Pool; image = $Image; utc = $Timestamp; clock_verified = $ClockVerified }
     }
     else {
+        if ($Event -eq 'generic_worker_start') { return }
         $file = Get-ChildItem -LiteralPath $Directory -Filter '*.jsonl' -File -ErrorAction Stop | Select-Object -First 1
         if (-not $file) { return }
 
         $path = $file.FullName
         $lastLine = Get-Content -LiteralPath $path -Tail 1 -Encoding UTF8 -ErrorAction Stop
-        if (-not $lastLine -or $lastLine.StartsWith('{"event":"generic_worker_start",')) { return }
+        if (-not $lastLine -or $lastLine -match '^\{"event":"(?:worker_runner_start|generic_worker_start)",') { return }
         $firstLine = Get-Content -LiteralPath $path -TotalCount 1 -Encoding UTF8 -ErrorAction Stop
         $start = ConvertFrom-Json -InputObject $firstLine -ErrorAction Stop
         if ($start.event -ne 'os_deploy_start') { return }
@@ -61,7 +62,7 @@ try {
         }
     }
 
-    if ($Event -eq 'generic_worker_start' -and $start.clock_verified -eq $true) {
+    if ($Event -eq 'worker_runner_start' -and $start.clock_verified -eq $true) {
         $clockScript = Join-Path $Directory 'Get-DeploymentUtc.ps1'
         $reference = if (Test-Path -LiteralPath $clockScript -PathType Leaf) { & $clockScript }
         if (-not $reference -or [math]::Abs(([datetimeoffset]::UtcNow - $reference).TotalSeconds) -gt 5) {
