@@ -14,8 +14,7 @@
 base:
   # Name carries the OS build so a new Marketplace version gets a new cached WIM.
   wim: win11-24h2-ent-26100.9974-base-install.wim
-  # Exact version only: the build fails on "latest".
-  marketplace: "MicrosoftWindowsDesktop:windows-11:win11-24h2-ent:26100.9974.261109"
+  # This benchmark branch uses the uploaded 24H2 test base and no extra OS disk.
   edition: "Windows 11 Enterprise"
 
 # NUC13 (Arena Canyon / Raptor Lake) driver pack injected offline into the base
