@@ -8,6 +8,59 @@ foreach ($script in 'OS-deploy.ps1', 'Get-Bootstrap.ps1', 'bootstrap.ps1', 'Writ
     if ($errors.Count) { throw ($errors | Out-String) }
 }
 
+& {
+    $bootstrapAst = [System.Management.Automation.Language.Parser]::ParseFile(
+        (Join-Path $deployRoot 'bootstrap.ps1'), [ref]$null, [ref]$null)
+    $complete = $bootstrapAst.Find({
+        param($node)
+        $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Complete-RoninBootstrap'
+    }, $false)
+    . ([scriptblock]::Create($complete.Extent.Text))
+
+    function Get-ScheduledTask {
+        param($TaskPath, $TaskName)
+        $state = if ($TaskName -eq 'maintain_system') { $maintenanceState } else { 'Running' }
+        [pscustomobject]@{ TaskName = $TaskName; State = $state; Settings = @{ AllowDemandStart = $true } }
+    }
+    function Start-ScheduledTask {
+        param($InputObject)
+        if ($failDispatch) { throw 'Scheduler failed' }
+        $calls.Add($InputObject.TaskName)
+    }
+    function Set-ItemProperty { param($LiteralPath, $Name, $Value) $calls.Add("${Name}=$Value") }
+    function Remove-ProvisioningSecrets { $calls.Add('cleanup') }
+    function Write-BootstrapTiming { $calls.Add($args[0]) }
+    function Write-Log {}
+    function Restart-Computer { param([switch]$Confirm, [switch]$Force) $calls.Add('reboot') }
+
+    $worker_pool_id = 'win11-64-24h2-hw-perf-debug'
+    $ronnin_key = 'fixture'
+    $bootstrapTimer = [Diagnostics.Stopwatch]::StartNew()
+    $calls = [Collections.Generic.List[string]]::new()
+    $maintenanceState = 'Ready'
+    $failDispatch = $false
+    Complete-RoninBootstrap -PuppetExitCode 2
+    if (($calls -join ',') -ne 'last_run_exit=2,cleanup,bootstrap_stage=complete,bootstrap_end,maintain_system,maintenance_task_dispatched') {
+        throw "Incorrect bootstrap handoff: $calls"
+    }
+
+    $calls.Clear()
+    $failDispatch = $true
+    Complete-RoninBootstrap -PuppetExitCode 0
+    if (($calls | Select-Object -Last 2) -join ',' -ne 'maintenance_task_dispatch_failed,reboot') {
+        throw "Failed task launch should fall back to the boot trigger: $calls"
+    }
+
+    $calls.Clear()
+    $maintenanceState = 'Disabled'
+    $failure = $null
+    try { Complete-RoninBootstrap -PuppetExitCode 2 }
+    catch { $failure = $_ }
+    if ($failure.Exception.Message -notmatch 'maintain_system.*unavailable' -or $calls.Count) {
+        throw 'An unavailable maintenance task must fail before cleanup and completion.'
+    }
+}
+
 $deployAst = [System.Management.Automation.Language.Parser]::ParseFile(
     (Join-Path $deployRoot 'OS-deploy.ps1'), [ref]$null, [ref]$null)
 $migration = $deployAst.Find({

@@ -1168,6 +1168,58 @@ function Remove-ProvisioningSecrets {
     }
 }
 
+function Complete-RoninBootstrap {
+    param([int]$PuppetExitCode)
+
+    $functionStartedUtc = [datetimeoffset]::UtcNow
+    $functionTimer = [Diagnostics.Stopwatch]::StartNew()
+    $functionInvocationId = [guid]::NewGuid()
+    if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
+    try {
+        $startMaintenance = $worker_pool_id -eq 'win11-64-24h2-hw-perf-debug'
+        if ($startMaintenance) {
+            $maintenance = Get-ScheduledTask -TaskPath '\' -TaskName 'maintain_system' -ErrorAction Stop
+            $userInit = Get-ScheduledTask -TaskPath '\' -TaskName 'at_task_user_logon' -ErrorAction Stop
+            foreach ($task in $maintenance, $userInit) {
+                if ($task.State -notin 'Ready', 'Running' -or -not $task.Settings.AllowDemandStart) {
+                    throw "Scheduled task '$($task.TaskName)' is unavailable (state $($task.State))."
+                }
+            }
+        }
+
+        Write-Log -Message "Puppet apply succeeded (exit $PuppetExitCode)." -severity 'DEBUG'
+        Set-ItemProperty -LiteralPath $ronnin_key -Name last_run_exit -Value $PuppetExitCode -ErrorAction Stop
+        Remove-ProvisioningSecrets
+        Set-ItemProperty -LiteralPath $ronnin_key -Name bootstrap_stage -Value 'complete' -ErrorAction Stop
+        if (-not $startMaintenance -and $PuppetExitCode -eq 0) { Start-Sleep -Seconds 120 }
+        Write-BootstrapTiming bootstrap_end bootstrap_start ([datetimeoffset]::UtcNow) $bootstrapTimer.Elapsed.TotalSeconds
+
+        if ($startMaintenance) {
+            try {
+                $userInit = Get-ScheduledTask -TaskPath '\' -TaskName 'at_task_user_logon' -ErrorAction Stop
+                if ($userInit.State -ne 'Running' -and [Environment]::GetEnvironmentVariable('MOZ_GW_UI_READY', 'Machine') -ne '1') {
+                    Start-ScheduledTask -InputObject $userInit -ErrorAction Stop
+                }
+                $maintenance = Get-ScheduledTask -TaskPath '\' -TaskName 'maintain_system' -ErrorAction Stop
+                if ($maintenance.State -ne 'Running') {
+                    Start-ScheduledTask -InputObject $maintenance -ErrorAction Stop
+                }
+                Write-BootstrapTiming maintenance_task_dispatched bootstrap_end ([datetimeoffset]::UtcNow)
+                return
+            }
+            catch {
+                Write-Log -Message "Maintenance task dispatch failed. Rebooting to run the startup tasks. $($_.Exception.Message)" -severity 'WARN'
+                Write-BootstrapTiming maintenance_task_dispatch_failed bootstrap_end ([datetimeoffset]::UtcNow)
+            }
+        }
+
+        Restart-Computer -Confirm:$false -Force
+    }
+    finally {
+        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -DurationSeconds $functionTimer.Elapsed.TotalSeconds }
+    }
+}
+
 function Run-Ronin-Run {
     param (
     )
@@ -1230,17 +1282,9 @@ function Run-Ronin-Run {
             [int]$puppet_exit = $LastExitCode
             Write-Log -Message ('{0} :: Puppet error code {1}' -f $($MyInvocation.MyCommand.Name), $puppet_exit) -severity 'DEBUG'
 
-
             switch ($puppet_exit) {
-                0 {
-                    Write-Log -message  ('{0} :: Puppet apply succeeded with no changes or failures :: Error code {1}' -f $($MyInvocation.MyCommand.Name), $puppet_exit) -severity 'DEBUG'
-                    Write-Host ('{0} :: Puppet apply succeeded with no changes or failures :: Error code {1}' -f $($MyInvocation.MyCommand.Name), $puppet_exit)
-                    Set-ItemProperty -Path "HKLM:\SOFTWARE\Mozilla\ronin_puppet" -name last_run_exit -value $puppet_exit
-                    Remove-ProvisioningSecrets
-                    Set-ItemProperty -Path "HKLM:\SOFTWARE\Mozilla\ronin_puppet" -Name 'bootstrap_stage' -Value 'complete'
-                    Start-sleep -Seconds 120
-                    Write-BootstrapTiming bootstrap_end bootstrap_start ([datetimeoffset]::UtcNow) $bootstrapTimer.Elapsed.TotalSeconds
-                    Restart-Computer -Confirm:$false -Force
+                { $_ -in 0, 2 } {
+                    Complete-RoninBootstrap -PuppetExitCode $puppet_exit
                 }
                 1 {
                     Write-Log -message ('{0} :: Puppet apply failed :: Error code {1}' -f $($MyInvocation.MyCommand.Name), $puppet_exit) -severity 'DEBUG'
@@ -1261,15 +1305,6 @@ function Run-Ronin-Run {
                     }
                     Start-sleep -Seconds 300
                     Set-PXE
-                }
-                2 {
-                    Write-Log -message ('{0} :: Puppet apply succeeded, and some resources were changed :: Error code {1}' -f $($MyInvocation.MyCommand.Name), $puppet_exit) -severity 'DEBUG'
-                    Write-Host ('{0} :: Puppet apply succeeded, and some resources were changed :: Error code {1}' -f $($MyInvocation.MyCommand.Name), $puppet_exit)
-                    Set-ItemProperty -Path "HKLM:\SOFTWARE\Mozilla\ronin_puppet" -name last_run_exit -value $puppet_exit
-                    Remove-ProvisioningSecrets
-                    Set-ItemProperty -Path "HKLM:\SOFTWARE\Mozilla\ronin_puppet" -Name 'bootstrap_stage' -Value 'complete'
-                    Write-BootstrapTiming bootstrap_end bootstrap_start ([datetimeoffset]::UtcNow) $bootstrapTimer.Elapsed.TotalSeconds
-                    Restart-Computer -Confirm:$false -Force
                 }
                 4 {
                     Write-Log -message ('{0} :: Puppet apply succeeded, but some resources failed :: Error code {1}' -f $($MyInvocation.MyCommand.Name), $puppet_exit) -severity 'DEBUG'
