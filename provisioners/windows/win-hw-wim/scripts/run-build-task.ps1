@@ -97,7 +97,8 @@ try {
     $repo = (Resolve-Path (Join-Path $PSScriptRoot '../../../..')).Path
     $actual = (git -C $repo rev-parse HEAD).Trim()
     if ($LASTEXITCODE -ne 0 -or $actual -ne $PipelineRevision) { throw 'Build task checkout does not match pipeline revision.' }
-    "Build $BuildId; pipeline $actual; status $StatusPrefix" | Set-Content -Path $log
+    # Windows PowerShell's Tee-Object appends UTF-16LE.
+    "Build $BuildId; pipeline $actual; status $StatusPrefix" | Set-Content -Path $log -Encoding Unicode
     $a = @('-Image', $Image, '-StatusPrefix', $StatusPrefix)
     if ($BuildId) { $a += @('-BuildId', $BuildId) }
     if ($Stages) { $a += @('-Stages'); $a += ($Stages -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
