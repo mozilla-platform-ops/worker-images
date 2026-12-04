@@ -57,6 +57,14 @@ jobs:
       shell: pwsh
       run: ./ci/test-wim-marketplace-base.ps1
 
+    - name: Check MDC1 WIM sync
+      shell: pwsh
+      run: ./ci/test-wim-mdc1-sync.ps1
+
+    - name: Check pending WIM guest restart
+      shell: pwsh
+      run: ./ci/test-wim-restart-if-pending.ps1
+
     - name: Check Windows post-install cleanup
       shell: pwsh
       run: ./ci/test-post-install-cleanup.ps1

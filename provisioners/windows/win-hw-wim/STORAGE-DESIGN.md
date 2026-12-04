@@ -38,8 +38,8 @@ not be anonymously downloadable, so we use a **separate, Entra-gated** account.
 - **Azure build VM**: authenticates with its **system-assigned managed identity**
   (granted Blob Data Contributor by `New-WinHwWimBuildVm.ps1`) — reads `resources`,
   writes `captured`. No secret on the box.
-- **On-site MDC1 server**: `az login --service-principal` with the downloader SP
-  (needs outbound reach to `login.microsoftonline.com`), reads `captured`.
+- **On-site MDC1 server**: AzCopy authenticates with the downloader SP
+  (needs outbound HTTPS to Entra and Blob Storage), reads `captured`.
 - **Operators**: their own Entra identity via the Relops group.
 
 ## Pipeline wiring
@@ -47,8 +47,58 @@ not be anonymously downloadable, so we use a **separate, Entra-gated** account.
   `prepare-base-vhdx.ps1`.
 - Build host, after capture: `upload-wim.ps1` pushes the WIM (+ `.sha256`) to
   `captured/WIMs/<image>/`.
-- Deploy: MDC1 server `download-wim.ps1` pulls from `captured/WIMs/` to the MDT share,
-  then the existing PXE dance applies it.
+- MDC1: `sync-mdc1-wim.ps1` pulls the newest checksummed WIM for a configured
+  image into local staging. Versioned folders use the layout expected by the
+  MDT share, so an operator can promote the verified folder to `deployments\Images`.
+
+## Schedule a canary pull on MDC1
+
+Install AzCopy 10.34.1 on the machine PATH. Use a dedicated Windows task account
+with **Log on as a batch job** and write access to a local staging directory
+outside the PXE share. Store the scripts and credential file in a directory
+restricted to administrators and the task account. Give the Entra app
+`Storage Blob Data Reader` on `captured`.
+
+Run this on `mdt2022.ad.mozilla.com` as the Windows account that will run the
+task. Substitute the installed script path, local staging path, app client ID,
+and Entra tenant ID. Enter the Entra client secret when prompted. The resulting
+credential file can be decrypted by this Windows account on this host.
+
+```powershell
+$script = 'C:\WimSync\sync-mdc1-wim.ps1'
+$credentialPath = 'C:\WimSync\downloader.credential.xml'
+$staging = 'D:\WimStaging'
+$tenantId = '<tenant-id>'
+$image = 'win11-24h2-hw-test'
+Get-Credential -UserName '<app-client-id>' -Message 'Enter the WIM downloader client secret' |
+    Export-Clixml -LiteralPath $credentialPath
+
+# Verify an interactive pull under the task account before scheduling it.
+& $script -Image $image -StagingRoot $staging -TenantId $tenantId -CredentialPath $credentialPath
+```
+
+Register from an administrator session using the same paths and image. The
+second prompt is for the Windows task account and password.
+
+```powershell
+$taskName = "MDC1 WIM sync ($image)"
+$taskAccount = Get-Credential -Message 'Enter the Windows task account credentials'
+$arguments = "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File `"$script`" -Image $image -StagingRoot `"$staging`" -TenantId $tenantId -CredentialPath `"$credentialPath`""
+$action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arguments
+$trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 15)
+$settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -StartWhenAvailable
+Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $settings `
+    -User $taskAccount.UserName -Password $taskAccount.GetNetworkCredential().Password
+Start-ScheduledTask -TaskName $taskName
+Get-ScheduledTaskInfo -TaskName $taskName
+```
+
+The publisher uploads the SHA-256 sidecar after the WIM. The task uses the
+sidecar's Blob last-modified time to select a version, downloads both files into a
+temporary directory, verifies the hash, and renames the directory into place.
+Repeat runs skip versions already staged. Use unique build IDs. Remove old
+staged versions as part of MDT image retention. To rotate the secret, repeat the
+credential export as the task account.
 
 ## Notes
 - Verified: anonymous → `PublicAccessNotPermitted`; account-key → `KeyBasedAuthenticationNotPermitted`;

@@ -172,6 +172,8 @@ $memMb     = [int](Get-Val 'vm' 'memory_mb')
 $switch    = Get-Val 'vm' 'switch_name'
 # Robust bool (real YAML bool OR quoted string). Shared default is false.
 $winUpdate = ("$(Get-Val 'vm' 'windows_update')".Trim() -match '^(true|1|yes)$')
+$skipDisabledUpdatePass = ("$(Get-Val 'vm' 'skip_disabled_update_pass')".Trim() -match '^(true|1|yes)$')
+$diskOnlyOutput = ("$(Get-Val 'vm' 'disk_only_output')".Trim() -match '^(true|1|yes)$')
 
 # --- Validate required inputs (fail fast, before touching disks/Azure) ---------
 # The WIM-bake inputs (base.wim/edition/bake_role/drivers) are only needed for prep/build;
@@ -228,6 +230,7 @@ Write-Host " Base WIM   : $baseCont/$baseWimBlob  (edition '$edition')"
 Write-Host " Bake role  : $bakeRole   ronin $roninOrg/$roninRepo@$roninBr"
 Write-Host " Versions   : puppet $puppetV / git $gitV / openvox $openvoxV"
 Write-Host " WindowsUpd : $(if ($winUpdate) { 'ON (full online patch pass)' } else { 'OFF (skipped)' })"
+Write-Host "WIM build options: skip_disabled_update_pass=$skipDisabledUpdatePass; disk_only_output=$diskOnlyOutput"
 Write-Host " Output     : $(if ($isoEnabled) { "$goldenIso  ->  $capCont/$capIsoBlob" } else { "$goldenWim  ->  $capCont/$capBlob" })"
 Write-Host " Stages     : $($Stages -join ', ')"
 Write-Host "==================================================================="
@@ -322,7 +325,9 @@ if ($Stages -contains 'prep') {
     # <os>-base-install.wim), and cache it back to resources/WIMs/ so later bakes reuse it — so a WIM
     # bake can start from just an uploaded ISO.
     if (Test-BlobExists $account $baseCont $baseWimBlob) {
+        $sourceTimer = [Diagnostics.Stopwatch]::StartNew()
         & $ps 'download-wim.ps1' @('-Blob', "$baseCont/$baseWimBlob", '-Dest', $localBase, '-Account', $account)
+        Write-Host "WIM timing | Source WIM download | $([int]$sourceTimer.Elapsed.TotalSeconds) s"
     }
     elseif ($baseMarketplace) {
         Write-Host "  $baseCont/$baseWimBlob not present -> capturing it from the attached Marketplace disk ($baseMarketplace)"
@@ -396,6 +401,8 @@ git_version      = "$gitV"
 openvox_version  = "$openvoxV"
 ronin_ext_src    = "$extSrc"
 windows_update   = $($winUpdate.ToString().ToLower())
+skip_disabled_update_pass = $($skipDisabledUpdatePass.ToString().ToLower())
+disk_only_output = $($diskOnlyOutput.ToString().ToLower())
 output_directory = "$($buildDir -replace '\\','/')"
 temp_path        = "$($pkrTmp -replace '\\','/')"
 output_wim       = "$($goldenWim -replace '\\','/')"
@@ -569,7 +576,7 @@ sbom_path        = "$($sbomMd -replace '\\','/')"
         # "current state", that proves the host is bad and we abandon it (re-dispatch).
         $maxTries = 2
         for ($try = 1; $try -le $maxTries; $try++) {
-            & packer build -on-error=abort -var-file="$varFile" . 2>&1 | Tee-Object -FilePath $pkrLog
+            & packer build -timestamp-ui -color=false -on-error=abort -var-file="$varFile" . 2>&1 | Tee-Object -FilePath $pkrLog
             if ($LASTEXITCODE -eq 0) { break }
             # Match the step that actually FAILED, not any mention of StepCloneVM: Packer
             # prints `aborted: skipping cleanup of step "StepCloneVM"` on EVERY failure,
@@ -617,7 +624,11 @@ sbom_path        = "$($sbomMd -replace '\\','/')"
 if ($Stages -contains 'publish') {
     Write-Host "`n### publish #####################################################"
     if (-not (Test-Path $goldenWim)) { throw "no captured WIM to publish at $goldenWim (run build first, or pass the matching -BuildId)." }
+    if (-not (Test-Path -LiteralPath "$goldenWim.sha256" -PathType Leaf)) { throw "Missing WIM checksum: $goldenWim.sha256" }
+    $uploadTimer = [Diagnostics.Stopwatch]::StartNew()
     & $ps 'upload-wim.ps1' @('-Wim', $goldenWim, '-Container', $capCont, '-Account', $account, '-BlobName', $capBlob)
+    Write-Host "WIM timing | WIM and checksum upload | $([int]$uploadTimer.Elapsed.TotalSeconds) s"
+    Write-Host "WIM published UTC: $([datetime]::UtcNow.ToString('o'))"
     Write-Host "== Published $capCont/$capBlob =="
 
     # Release notes / SBOM alongside the WIM. az (not azcopy) because this is a ~10 KB

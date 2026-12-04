@@ -147,6 +147,7 @@ $streams = [ordered]@{
 }
 $streamPrinted = @{}
 foreach ($k in $streams.Keys) { $streamPrinted[$k] = 0 }
+$wimBuildLog = @()
 
 function Show-LogDelta {
     param([string] $BlobName, [string] $Prefix)
@@ -156,6 +157,7 @@ function Show-LogDelta {
     az storage blob download --account-name $stAccount --container-name $stContainer --name $BlobName --file $tmp --auth-mode login --only-show-errors -o none 2>$null
     if (-not (Test-Path $tmp)) { return }
     $lines = @(Get-Content $tmp -ErrorAction SilentlyContinue)
+    if ($BlobName -eq "$statusPrefix/build.live.log") { $script:wimBuildLog = $lines }
     $seen = $script:streamPrinted[$BlobName]
     if ($lines.Count -le $seen) { return }
     $lines[$seen..($lines.Count - 1)] | ForEach-Object { Write-Host ($Prefix + $_) }
@@ -201,6 +203,42 @@ if ($streamPrinted["$statusPrefix/build.live.log"] -eq 0) {
     if (Test-Path $logTmp) { Get-Content $logTmp | ForEach-Object { Write-Host $_ } }
 }
 else { Write-Host ("== Build log streamed live above ({0} lines) ==" -f $streamPrinted["$statusPrefix/build.live.log"]) }
+
+if ($env:GITHUB_STEP_SUMMARY -and $wimBuildLog.Count -gt 0) {
+    function Get-PackerMilestone([string] $Pattern) {
+        foreach ($line in $wimBuildLog) {
+            if ($line -match ('(?<stamp>\d{4}-\d{2}-\d{2}T[^ ]+): .*' + $Pattern)) {
+                $stamp = [datetimeoffset]::MinValue
+                if ([datetimeoffset]::TryParse($Matches.stamp, [ref]$stamp)) { return $stamp }
+            }
+        }
+    }
+    $timings = @(
+        @('Hyper-V clone and configuration', 'Cloning virtual machine', 'Starting the virtual machine')
+        @('Guest start to WinRM', 'Starting the virtual machine', 'Connected to WinRM!')
+        @('WinRM to bake script', 'Connected to WinRM!', 'Provisioning with powershell script: .*bake-bootstrap\.ps1')
+        @('Puppet apply', 'Running puppet apply \(bake catalog\) as SYSTEM', 'Bake puppet apply OK')
+        @('Disk finalization to capture', '(Compacting disks|Skipping disk compaction)', 'Capturing from ')
+    )
+    $summary = @('', "### WIM build $image ($buildId)", '', "Pipeline revision $revision.", '')
+    foreach ($line in $wimBuildLog) {
+        if ($line -match 'WIM timing \| ([^|]+) \| (\d+ s)$') {
+            $summary += "- $($Matches[1]) took $($Matches[2])."
+        } elseif ($line -match 'WIM published UTC: (\S+)$') {
+            $summary += "- WIM published at $($Matches[1])."
+        } elseif ($line -match 'WIM build options: (\S+; \S+)$') {
+            $summary += "- $($Matches[1])."
+        }
+    }
+    foreach ($timing in $timings) {
+        $begin = Get-PackerMilestone $timing[1]
+        $end = Get-PackerMilestone $timing[2]
+        if ($begin -and $end -and $end -ge $begin) {
+            $summary += "- $($timing[0]) took $([int]($end - $begin).TotalSeconds) s."
+        }
+    }
+    $summary | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+}
 
 if ($null -eq $rc) { throw "Build did not finish within $maxMinutes minutes (timed out; VM will be torn down)." }
 if ($rc -ne 0) { throw "Build FAILED (exit $rc). See log above." }

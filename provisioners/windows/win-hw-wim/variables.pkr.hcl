@@ -29,6 +29,16 @@ variable "windows_update" {
   description = "Run a full online Windows Update pass during the bake. Default OFF (fast iteration); production images set this true via config. See the windows-update provisioner in win-hw-wim.pkr.hcl."
 }
 
+variable "skip_disabled_update_pass" {
+  type    = bool
+  default = false
+}
+
+variable "disk_only_output" {
+  type    = bool
+  default = false
+}
+
 variable "cpus" {
   type    = number
   default = 4

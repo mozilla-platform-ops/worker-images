@@ -134,14 +134,20 @@ try {
     $win | Set-Partition -NewDriveLetter 'W'
 
     Write-Host "== Applying image (DISM /Apply-Image index $Index) to W:\ =="
+    $prepTimer = [Diagnostics.Stopwatch]::StartNew()
     Expand-WindowsImage -ImagePath $SourceWim -Index $Index -ApplyPath 'W:\' | Out-Null
+    Write-Host "WIM timing | WIM apply | $([int]$prepTimer.Elapsed.TotalSeconds) s"
 
     # --- Optional: offline driver injection (default OFF) ---
     # Scalable: any number of driver packs, each a .cab OR a .zip (sniffed by extension).
     # Each pack is downloaded and expanded into its OWN subdir under a common root (so
     # files from different packs never collide), then a SINGLE recursive /Add-Driver over
     # the root injects them all at once.
-    if ($InjectDrivers) { Add-OfflineDrivers -ImagePath 'W:\' -DriverCabUrls $DriverCabUrls }
+    if ($InjectDrivers) {
+        $prepTimer.Restart()
+        Add-OfflineDrivers -ImagePath 'W:\' -DriverCabUrls $DriverCabUrls
+        Write-Host "WIM timing | Driver staging and injection | $([int]$prepTimer.Elapsed.TotalSeconds) s"
+    }
 
     # --- Optional: stage payloads to C:\extras (default: none) ---
     # Copied verbatim - NOT expanded and NOT executed here. The DEPLOY-time puppet apply is

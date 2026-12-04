@@ -91,7 +91,13 @@ jobs:
 
       - name: Create ephemeral build VM
         shell: pwsh
-        run: ./ci/win-hw-wim-vm.ps1 -Action create -VmName $env:VM_NAME -ResourceGroup $env:RESOURCE_GROUP
+        run: |
+          $timer = [Diagnostics.Stopwatch]::StartNew()
+          try {
+            ./ci/win-hw-wim-vm.ps1 -Action create -VmName $env:VM_NAME -ResourceGroup $env:RESOURCE_GROUP
+          } finally {
+            "Host creation and bootstrap took $([int]$timer.Elapsed.TotalSeconds) s." >> $env:GITHUB_STEP_SUMMARY
+          }
 
       - name: Build (kick off + wait)
         shell: pwsh

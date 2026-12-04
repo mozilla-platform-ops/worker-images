@@ -74,6 +74,7 @@ regression checks. Windows image servicing and Azure downloads are mocked.
 | `scripts/download-wim.ps1` / `upload-wim.ps1` | Move WIMs to/from the private store (Entra auth) |
 | `scripts/extract-wim-from-iso.ps1` | Extract `sources\install.wim` from a base ISO (prep's `base.iso` fallback when no base WIM exists) |
 | `scripts/publish-wim.ps1` | Copy WIM to MDT share (Windows host) |
+| `scripts/sync-mdc1-wim.ps1` | Stage checksummed WIMs from Blob on MDC1. See [task setup](STORAGE-DESIGN.md). |
 | `work/<image>/` | Per-image build artifacts (base WIM, VHDX, build dir, golden WIM) — gitignored |
 
 Config style and tooling mirror **worker-images** (`config/*.yaml` + a `bin/` driver,
@@ -177,7 +178,7 @@ Publishing to the MDT share for a canary deploy is still a deliberate step:
 
 ```powershell
 .\scripts\publish-wim.ps1 -Wim .\work\win11-24h2-hw\win11-24h2-hw-<id>.wim -MediaTemplate <share media folder> -ImageName <name>
-# On-site MDC1 pulls privately (Entra SP): .\scripts\download-wim.ps1 -Blob captured/win11-24h2-hw/<file> -Dest \\mdt2022...\staging\install.wim
+# For unattended pulls on MDC1, see the scheduled task in STORAGE-DESIGN.md.
 ```
 
 ## Adding another WIM (scalable — OS version *or* specialized pool)
@@ -247,3 +248,26 @@ maintained in `scripts/bootstrap-build-host.ps1`; update them there when upgradi
 Chocolatey is not installed by hardware bootstrap or the WIM build host.
 Deploy the Ronin RELOPS-2586 profile cleanup before using this bootstrap with
 hardware roles; older Ronin revisions still require Chocolatey for feature settings.
+## Benchmark the 24H2 test bake
+
+Run the Windows HW WIM Build workflow with `image: win11-24h2-hw-test`. Select a
+`pipeline_ref` carrying the timing instrumentation and change one setting per
+comparison in `config/win11-24h2-hw-test.yaml`.
+
+| Run | `skip_disabled_update_pass` | `disk_only_output` |
+| --- | --- | --- |
+| Baseline | false | false |
+| Conditional restart | true | false |
+| Disk-only artifact | false | true |
+
+Compare **WinRM to bake script** for the restart experiment and **disk finalization
+to capture** for disk-only output. The latter starts when Hyper-V reaches disk
+compaction after guest shutdown and ends when capture finds the VHDX. Check the
+Packer log for `WIM pre-bake restart` and, in the disk-only run, for the capture path
+under `Virtual Hard Disks`. Record the source WIM digest, Ronin revision, driver pack
+versions, builder SKU, and work volume for each run. Use the workflow creation time
+and published UTC time in the job summary for end-to-end time.
+
+After each experimental build, apply the staged WIM on a test NUC through the
+standard PXE path. Check the OS build, drivers, and successful first-boot provisioning
+before enabling the corresponding setting for another image.

@@ -34,7 +34,9 @@ source "hyperv-vmcx" "nuc" {
   output_directory = var.output_directory
   # Build the working VM (clone + its RAM-sized memory-state file) on the big data
   # disk; the default (C: system temp) is too small for a 32 GB memory file.
-  temp_path = var.temp_path
+  temp_path       = var.temp_path
+  skip_export     = var.disk_only_output
+  skip_compaction = var.disk_only_output
 
   # Gen2 UEFI. Secure Boot template must match how the base VHDX was prepared.
   enable_secure_boot   = true
@@ -56,16 +58,17 @@ source "hyperv-vmcx" "nuc" {
   shutdown_timeout = "30m"
 }
 
+locals {
+  skip_disabled_update_pass = var.skip_disabled_update_pass && !var.windows_update
+}
+
 build {
   name    = "win-hw-wim-bake"
   sources = ["source.hyperv-vmcx.nuc"]
 
   # ---- 1. Windows updates (bake them in, so deploy doesn't fight WU) ----
-  # Controlled by var.windows_update (per-image config; default OFF for fast
-  # iteration, ON for production). Packer HCL can't conditionally include a
-  # provisioner, so when disabled we search already-installed updates and exclude
-  # everything -> the provisioner finds nothing to install and returns in seconds.
   provisioner "windows-update" {
+    except = local.skip_disabled_update_pass ? ["hyperv-vmcx.nuc"] : []
     # Enabled: latest applicable, not-yet-installed, non-Preview KBs (single pass).
     # Disabled: a no-op search that installs nothing.
     search_criteria = var.windows_update ? "IsInstalled=0" : "IsInstalled=1"
@@ -74,12 +77,18 @@ build {
       "include:$true",
     ] : ["exclude:$true"]
   }
+  provisioner "file" {
+    except      = local.skip_disabled_update_pass ? [] : ["hyperv-vmcx.nuc"]
+    source      = "${path.root}/scripts/restart-if-pending.ps1"
+    destination = "C:/Windows/Temp/restart-if-pending.ps1"
+  }
   # 60m, not the 30m default-ish value we started with: on a windows_update=true
   # image this reboot runs the "Working on updates" apply pass through BOTH shutdown
   # and boot, and on this nested-virt guest the reboot also lands as a full power-off
   # that the host watchdog has to restart (see New-WinHwWim.ps1). 30m was not enough.
   provisioner "windows-restart" {
     restart_timeout = "60m"
+    restart_command = local.skip_disabled_update_pass ? "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:/Windows/Temp/restart-if-pending.ps1" : null
   }
 
   # ---- 2. Upload bake scripts ----

@@ -64,14 +64,18 @@ try {
     Install-PostInstallCleanup -WindowsRoot (Join-Path $root 'Windows')
 
     Write-Host "== DISM /Capture-Image -> $OutWim =="
+    $captureTimer = [Diagnostics.Stopwatch]::StartNew()
     New-WindowsImage -ImagePath $OutWim -CapturePath $root -Name $Name `
         -Description "Baked Windows HW CI image (ronin bake role)" -CompressionType Max -Verify | Out-Null
+    Write-Host "WIM timing | WIM capture | $([int]$captureTimer.Elapsed.TotalSeconds) s"
 }
 finally {
     if ($mounted) { Dismount-VHD -Path $mounted -ErrorAction SilentlyContinue }
 }
 
+$checksumTimer = [Diagnostics.Stopwatch]::StartNew()
 $sha = (Get-FileHash -Algorithm SHA256 -Path $OutWim).Hash
+Write-Host "WIM timing | WIM checksum | $([int]$checksumTimer.Elapsed.TotalSeconds) s"
 $sizeGB = [math]::Round((Get-Item $OutWim).Length / 1GB, 2)
 "$sha  $(Split-Path -Leaf $OutWim)" | Set-Content -Path "$OutWim.sha256"
 Write-Host "== Captured $OutWim ($sizeGB GB) =="
