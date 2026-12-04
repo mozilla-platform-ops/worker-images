@@ -83,7 +83,7 @@ pools:
     src_Repository: "ronin_puppet"
     dev: "relops-2703-readable-windows-structure"
     src_Branch: "relops-2703-readable-windows-structure"
-    hash: "899f1ccdf9e9597b3d794b112ac31815337dcdf5"
+    hash: "7e77508d66feb094c7edda5a115cfdf0300f55b5"
     secret_date: "02-06-2026"
     domain_suffix: "wintest2.releng.mdc1.mozilla.com"
     nodes:
