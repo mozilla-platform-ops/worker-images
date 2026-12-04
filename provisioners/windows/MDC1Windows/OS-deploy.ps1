@@ -1348,6 +1348,16 @@ if ($bootstrapSkipReason) {
         $node = $unattendXml.SelectSingleNode("//*[local-name()='$name']")
         [void]$node.ParentNode.RemoveChild($node)
     }
+    # Recovery has no Administrator autologon. Keep its OOBE-only local account.
+    $accounts = $unattendXml.SelectSingleNode("//*[local-name()='UserAccounts']")
+    $accounts.InnerXml = @'
+<LocalAccounts>
+    <LocalAccount wcm:action="add">
+        <Name>User</Name><Group>Users</Group>
+        <Password><Value>NotARealPassword</Value><PlainText>true</PlainText></Password>
+    </LocalAccount>
+</LocalAccounts>
+'@
     $runSync = $unattendXml.SelectSingleNode("//*[local-name()='settings' and @pass='specialize']//*[local-name()='RunSynchronous']")
     $recoveryCommand = $runSync.SelectSingleNode("*[local-name()='RunSynchronousCommand'][last()]").CloneNode($true)
     $recoveryOrder = $recoveryCommand.SelectSingleNode("*[local-name()='Order']")

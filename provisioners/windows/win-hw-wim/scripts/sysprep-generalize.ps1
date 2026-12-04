@@ -123,10 +123,6 @@ try {
     $gb = 'D:\scripts\Get-Bootstrap.ps1'
     for ($i = 0; $i -lt 60 -and -not (Test-Path $gb); $i++) { Start-Sleep -Seconds 10 }
     if (-not (Test-Path $gb)) { throw "$gb not found" }
-    New-Item -ItemType Directory -Path 'C:\bootstrap' -Force | Out-Null
-    if (Test-Path 'D:\secrets\vault.yaml') { Copy-Item 'D:\secrets\vault.yaml' 'C:\bootstrap\' -Force }
-    powercfg -x -standby-timeout-ac 0
-    powercfg -x -monitor-timeout-ac 0
     L 'launching Get-Bootstrap.ps1'
     $launcher = Start-Process -FilePath 'powershell.exe' -Wait -PassThru -NoNewWindow -ArgumentList @(
         '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $gb

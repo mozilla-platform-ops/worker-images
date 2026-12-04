@@ -1,3 +1,5 @@
+param([switch]$FirstLogon)
+
 $ErrorActionPreference = 'Stop'
 $bootstrapStartUtc = [datetimeoffset]::UtcNow
 $worker_images_revision = 'WIRevisionPlaceholder'
@@ -465,6 +467,10 @@ function Invoke-DownloadWithRetryGithub {
 $bootstrapMutex = [System.Threading.Mutex]::new($false, 'Global\MozillaDeployBootstrap')
 $ownsMutex = $false
 try {
+    if ($FirstLogon) {
+        $winlogon = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
+        New-ItemProperty -LiteralPath $winlogon -Name AutoLogonCount -Value 0 -PropertyType DWord -Force | Out-Null
+    }
     try { $ownsMutex = $bootstrapMutex.WaitOne(0) }
     catch [System.Threading.AbandonedMutexException] { $ownsMutex = $true }
     if (-not $ownsMutex) { Write-Log -message ('{0} :: launcher already running.' -f $MyInvocation.MyCommand.Name) -severity 'DEBUG'; return }
@@ -501,6 +507,9 @@ try {
     Save-DeploymentBootstrapStart $bootstrapStartUtc
     Write-Log -message ('{0} :: begin - {1:o}' -f $MyInvocation.MyCommand.Name, (Get-Date).ToUniversalTime()) -severity 'DEBUG'
 
+    powercfg.exe -x -standby-timeout-ac 0
+    powercfg.exe -x -monitor-timeout-ac 0
+
     # Wait until internet works
     Test-ConnectionUntilOnline
 
@@ -514,7 +523,21 @@ try {
     }
 
     Write-Log -message ('{0} :: downloading bootstrap.ps1.' -f $MyInvocation.MyCommand.Name) -severity 'DEBUG'
-    $local_bootstrap = "C:\bootstrap\bootstrap.ps1"
+    $bootstrapDir = 'C:\bootstrap'
+    $directory = Get-Item -LiteralPath $bootstrapDir -Force -ErrorAction SilentlyContinue
+    if ($directory -and (-not $directory.PSIsContainer -or ($directory.Attributes -band [IO.FileAttributes]::ReparsePoint))) {
+        throw "Invalid bootstrap directory '$bootstrapDir'."
+    }
+    New-Item -ItemType Directory -Path $bootstrapDir -Force | Out-Null
+    $acl = Get-Acl -LiteralPath $bootstrapDir
+    $acl.SetSecurityDescriptorSddlForm('O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)')
+    Set-Acl -LiteralPath $bootstrapDir -AclObject $acl
+    $local_bootstrap = "$bootstrapDir\bootstrap.ps1"
+    $previousBootstrap = Get-Item -LiteralPath $local_bootstrap -Force -ErrorAction SilentlyContinue
+    if ($previousBootstrap.PSIsContainer) { throw "Invalid bootstrap file '$local_bootstrap'." }
+    if ($previousBootstrap) {
+        Remove-Item -LiteralPath $local_bootstrap -Force -ErrorAction Stop
+    }
     $splat = @{ Url = "https://raw.githubusercontent.com/mozilla-platform-ops/worker-images/$worker_images_revision/provisioners/windows/MDC1Windows/bootstrap.ps1"; Path = $local_bootstrap; PAT = Get-Content "D:\Secrets\pat.txt" }
     Invoke-DownloadWithRetryGithub @splat
 

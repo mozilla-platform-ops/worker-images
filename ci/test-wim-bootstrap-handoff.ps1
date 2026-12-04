@@ -129,13 +129,21 @@ function Test-DeployMode {
     if ($bootstrapSkipReason) {
         . ([scriptblock]::Create($answerFileRecovery.Extent.Text))
         $task = $unattendXml.SelectSingleNode("//*[local-name()='settings' and @pass='specialize']//*[local-name()='Path' and contains(text(),'ConfigureRecoverySSH')]")
+        $account = $unattendXml.SelectSingleNode("//*[local-name()='LocalAccount']")
         if (-not $task -or $task.InnerText -notmatch 'D:\\scripts\\Get-Bootstrap\.ps1' -or
-            $unattendXml.SelectSingleNode("//*[local-name()='AutoLogon' or local-name()='FirstLogonCommands']")) {
+            $unattendXml.SelectSingleNode("//*[local-name()='AutoLogon' or local-name()='FirstLogonCommands']") -or
+            $account.NamespaceURI -ne $unattendXml.DocumentElement.NamespaceURI -or
+            $account.GetAttribute('action', 'http://schemas.microsoft.com/WMIConfig/2002/State') -ne 'add' -or
+            -not $account.SelectSingleNode("*[local-name()='Password']/*[local-name()='Value' and text()='NotARealPassword']")) {
             throw 'Recovery answer file must schedule SSH without first-logon bootstrap.'
         }
     }
-    elseif (-not $unattendXml.SelectSingleNode("//*[local-name()='CommandLine' and contains(text(),'Get-Bootstrap.ps1')]")) {
-        throw 'Normal answer file lost its first-logon bootstrap.'
+    else {
+        $firstLogon = $unattendXml.SelectNodes("//*[local-name()='FirstLogonCommands']//*[local-name()='CommandLine']")
+        if ($firstLogon.Count -ne 1 -or $firstLogon[0].InnerText -notlike '*-File D:\scripts\Get-Bootstrap.ps1 -FirstLogon' -or
+            $unattendXml.SelectSingleNode("//*[local-name()='LocalAccount']")) {
+            throw 'Normal deployment must have one first-logon launcher and no extra local account.'
+        }
     }
 
     $commands = $unattendXml.SelectNodes("//*[local-name()='settings' and @pass='specialize']//*[local-name()='RunSynchronousCommand']")
@@ -178,8 +186,7 @@ function Test-Path {
 }
 function Start-Sleep { }
 function New-Item { }
-function Copy-Item { if ($script:copyFails) { throw 'copy failed' } }
-function powercfg { }
+function Copy-Item { throw 'The baked launcher must not copy the legacy Vault file.' }
 function Tee-Object {
     param([Parameter(ValueFromPipeline)]$InputObject, $FilePath, [switch]$Append)
     process { $script:messages += [string]$InputObject }
@@ -190,10 +197,10 @@ function Start-Process {
     $script:stage = $script:childStage
     return [pscustomobject]@{ ExitCode = $script:childExit }
 }
-function Check-Runner($Name, $Stage, $CommandLine, $ChildExit, $ChildStage, $Files, $CopyFails, $Launches, $Removed, $Fails) {
+function Check-Runner($Name, $Stage, $CommandLine, $ChildExit, $ChildStage, $Files, $Launches, $Removed, $Fails) {
     $script:stage = $Stage; $script:commandLine = $CommandLine
     $script:childExit = $ChildExit; $script:childStage = $ChildStage
-    $script:missingBootstrap = $false; $script:filesAvailable = $Files; $script:copyFails = $CopyFails
+    $script:missingBootstrap = $false; $script:filesAvailable = $Files
     $script:launches = 0; $script:removed = 0; $script:messages = @()
     $failed = $false
     try { & $runner } catch { $failed = $true }
@@ -201,15 +208,14 @@ function Check-Runner($Name, $Stage, $CommandLine, $ChildExit, $ChildStage, $Fil
         throw "$Name failed: launches=$script:launches removed=$script:removed failed=$failed"
     }
 }
-Check-Runner 'completed boot' complete '' 0 complete $true $false 0 1 $false
-Check-Runner 'running bootstrap' inprogress 'powershell -File C:\bootstrap\bootstrap.ps1' 0 complete $true $false 0 0 $false
-Check-Runner 'running first-logon launcher' setup 'powershell -File "D:\scripts\Get-Bootstrap.ps1"' 0 complete $true $false 0 0 $false
-Check-Runner 'unrelated process' setup 'powershell -File C:\other\bootstrap.ps1' 0 complete $true $false 1 1 $false
-Check-Runner 'failed launch' setup '' 5 setup $true $false 1 0 $true
-Check-Runner 'incomplete child' setup '' 0 inprogress $true $false 1 0 $true
-Check-Runner 'missing deployment drive' setup '' 0 setup $false $false 0 0 $true
-Check-Runner 'failed prerequisite' setup '' 0 setup $true $true 0 0 $true
-Check-Runner 'retry succeeds' inprogress '' 0 complete $true $false 1 1 $false
+Check-Runner 'completed boot' complete '' 0 complete $true 0 1 $false
+Check-Runner 'running bootstrap' inprogress 'powershell -File C:\bootstrap\bootstrap.ps1' 0 complete $true 0 0 $false
+Check-Runner 'running first-logon launcher' setup 'powershell -File "D:\scripts\Get-Bootstrap.ps1"' 0 complete $true 0 0 $false
+Check-Runner 'unrelated process' setup 'powershell -File C:\other\bootstrap.ps1' 0 complete $true 1 1 $false
+Check-Runner 'failed launch' setup '' 5 setup $true 1 0 $true
+Check-Runner 'incomplete child' setup '' 0 inprogress $true 1 0 $true
+Check-Runner 'missing deployment drive' setup '' 0 setup $false 0 0 $true
+Check-Runner 'retry succeeds' inprogress '' 0 complete $true 1 1 $false
 
 $getBootstrap = Read-Ast (Join-Path $root 'provisioners/windows/MDC1Windows/Get-Bootstrap.ps1')
 $launch = $getBootstrap.FindAll({ param($node) $node -is [System.Management.Automation.Language.StatementAst] }, $true) | Where-Object {
@@ -260,9 +266,35 @@ function Enable-LocalUser { param([Parameter(ValueFromPipeline)] $InputObject) p
 function powercfg.exe { }
 function Get-ScheduledTask { param($TaskName, $ErrorAction) return $TaskName }
 function Unregister-ScheduledTask { param($InputObject, [switch]$Confirm) $script:removed++ }
-function Invoke-DownloadWithRetryGithub { }
+function Get-Item {
+    param($LiteralPath)
+    if ($script:reparseDirectory -and $LiteralPath -eq 'C:\bootstrap') {
+        [pscustomobject]@{ PSIsContainer = $true; Attributes = [IO.FileAttributes]::ReparsePoint }
+    }
+}
+function Get-Acl {
+    $acl = [pscustomobject]@{ Descriptor = $null }
+    $acl | Add-Member ScriptMethod SetSecurityDescriptorSddlForm { param($Sddl) $this.Descriptor = $Sddl }
+    $acl
+}
+function Set-Acl {
+    param($LiteralPath, $AclObject)
+    if ($LiteralPath -ne 'C:\bootstrap' -or $AclObject.Descriptor -cne 'O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)') {
+        throw 'Download directory ACL is incorrect.'
+    }
+    $script:bootstrapProtected = $true
+}
+function Invoke-DownloadWithRetryGithub {
+    if (-not $script:bootstrapProtected) { throw 'Bootstrap download started before its directory was protected.' }
+}
 function Get-Content { return 'test credential' }
-function New-ItemProperty { }
+function New-ItemProperty {
+    param($Path, $LiteralPath, $Name, $Value, $PropertyType, [switch]$Force)
+    if ($Name -eq 'AutoLogonCount') {
+        if ($Value -ne 0 -or $PropertyType -ne 'DWord') { throw 'Invalid autologon count' }
+        $script:autologonResets++
+    }
+}
 function Write-Log {
     param($message, $severity)
     $script:events += ,@{ message = $message; severity = $severity }
@@ -270,12 +302,14 @@ function Write-Log {
 }
 foreach ($case in @(
     @{ name = 'other launcher'; lock = $false; stage = 'setup'; command = ''; fails = $false; calls = 0 },
+    @{ name = 'first logon with a running launcher'; firstLogon = $true; lock = $false; stage = 'setup'; fails = $false; calls = 0 },
     @{ name = 'completed'; lock = $true; stage = 'complete'; command = ''; fails = $false; calls = 0 },
     @{ name = 'orphaned child'; lock = $true; stage = 'inprogress'; command = 'powershell -File C:\bootstrap\bootstrap.ps1'; fails = $false; calls = 0 },
     @{ name = 'failed prerequisite'; prerequisiteFails = $true; lock = $true; stage = 'setup'; command = ''; fails = $true; calls = 1 },
     @{ name = 'failed error logging'; prerequisiteFails = $true; logFails = $true; lock = $true; stage = 'setup'; command = ''; fails = $true; calls = 1 },
     @{ name = 'missing download'; missingBootstrap = $true; lock = $true; stage = 'setup'; command = ''; fails = $true; calls = 1; ssh = 1 },
     @{ name = 'missing secrets on boot'; missingSecrets = $true; lock = $true; stage = 'setup'; command = ''; fails = $true; calls = 1; ssh = 1 },
+    @{ name = 'invalid bootstrap directory'; reparseDirectory = $true; lock = $true; stage = 'setup'; fails = $true; calls = 1; ssh = 1 },
     @{ name = 'normal launch'; lock = $true; stage = 'setup'; command = ''; fails = $false; calls = 1; ssh = 1; launches = 1 },
     @{ name = 'missing pool secrets recovery'; recovery = 'Restore deployment secrets'; lock = $true; stage = 'setup'; fails = $false; calls = 0; ssh = 1; removed = 2 },
     @{ name = 'known-bad recovery after reboot'; recovery = 'Repair the Known-BAD node'; lock = $true; stage = 'complete'; fails = $false; calls = 0; ssh = 1; removed = 2 },
@@ -283,8 +317,10 @@ foreach ($case in @(
     @{ name = 'recovery waits for setup'; recovery = 'Fix reverse DNS'; lock = $true; setupInProgress = $true; fails = $true; calls = 0 }
 )) {
     $bootstrapSkipReason = $case.recovery
+    $FirstLogon = $case.firstLogon; $script:autologonResets = 0
     $script:missingSecrets = $case.missingSecrets; $script:sshFails = $case.sshFails
     $script:setupInProgress = $case.setupInProgress
+    $script:reparseDirectory = $case.reparseDirectory; $script:bootstrapProtected = $false
     $script:sshCalls = 0; $script:removed = 0; $script:launches = 0
     $script:adminPasswordSet = 0; $script:adminEnabled = 0
     $script:lockAvailable = $case.lock; $script:stage = $case.stage; $script:commandLine = $case.command
@@ -302,7 +338,7 @@ foreach ($case in @(
     if ($failed -ne $case.fails -or $script:prerequisites -ne $case.calls -or $script:timingWrites -ne $case.calls -or
         $script:released -ne [int]$case.lock -or $script:disposed -ne 1 -or
         $script:launches -ne [int]$case.launches -or $script:sshCalls -ne [int]$case.ssh -or
-        $script:removed -ne [int]$case.removed) {
+        $script:removed -ne [int]$case.removed -or $script:autologonResets -ne [int]$case.firstLogon) {
         throw "Launcher guard failed: $($case.name): $failure"
     }
     if ($case.recovery -and $case.ssh -and ($script:adminPasswordSet -ne 1 -or $script:adminEnabled -ne 1 -or
