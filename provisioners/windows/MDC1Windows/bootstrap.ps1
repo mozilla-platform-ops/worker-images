@@ -1180,11 +1180,14 @@ function Complete-RoninBootstrap {
         if ($startMaintenance) {
             $maintenance = Get-ScheduledTask -TaskPath '\' -TaskName 'maintain_system' -ErrorAction Stop
             $userInit = Get-ScheduledTask -TaskPath '\' -TaskName 'at_task_user_logon' -ErrorAction Stop
-            foreach ($task in $maintenance, $userInit) {
-                if ($task.State -notin 'Ready', 'Running' -or -not $task.Settings.AllowDemandStart) {
-                    throw "Scheduled task '$($task.TaskName)' is unavailable (state $($task.State))."
-                }
+            if ($maintenance.State -notin 'Ready', 'Running' -or -not $maintenance.Settings.AllowDemandStart) {
+                throw "Scheduled task '$($maintenance.TaskName)' is unavailable (state $($maintenance.State))."
             }
+            if ($userInit.State -notin 'Ready', 'Running') {
+                throw "Scheduled task '$($userInit.TaskName)' is unavailable (state $($userInit.State))."
+            }
+            $bootTime = (Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).LastBootUpTime
+            Set-ItemProperty -LiteralPath $ronnin_key -Name first_worker_boot -Value "$($bootTime.ToFileTimeUtc())" -ErrorAction Stop
         }
 
         Write-Log -Message "Puppet apply succeeded (exit $PuppetExitCode)." -severity 'DEBUG'
@@ -1196,10 +1199,6 @@ function Complete-RoninBootstrap {
 
         if ($startMaintenance) {
             try {
-                $userInit = Get-ScheduledTask -TaskPath '\' -TaskName 'at_task_user_logon' -ErrorAction Stop
-                if ($userInit.State -ne 'Running' -and [Environment]::GetEnvironmentVariable('MOZ_GW_UI_READY', 'Machine') -ne '1') {
-                    Start-ScheduledTask -InputObject $userInit -ErrorAction Stop
-                }
                 $maintenance = Get-ScheduledTask -TaskPath '\' -TaskName 'maintain_system' -ErrorAction Stop
                 if ($maintenance.State -ne 'Running') {
                     Start-ScheduledTask -InputObject $maintenance -ErrorAction Stop

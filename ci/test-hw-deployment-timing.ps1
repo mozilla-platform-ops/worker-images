@@ -19,7 +19,7 @@ foreach ($script in 'OS-deploy.ps1', 'Get-Bootstrap.ps1', 'bootstrap.ps1', 'Writ
 
     function Get-ScheduledTask {
         param($TaskPath, $TaskName)
-        $state = if ($TaskName -eq 'maintain_system') { $maintenanceState } else { 'Running' }
+        $state = if ($TaskName -eq 'maintain_system') { $maintenanceState } else { 'Ready' }
         [pscustomobject]@{ TaskName = $TaskName; State = $state; Settings = @{ AllowDemandStart = $true } }
     }
     function Start-ScheduledTask {
@@ -28,6 +28,7 @@ foreach ($script in 'OS-deploy.ps1', 'Get-Bootstrap.ps1', 'bootstrap.ps1', 'Writ
         $calls.Add($InputObject.TaskName)
     }
     function Set-ItemProperty { param($LiteralPath, $Name, $Value) $calls.Add("${Name}=$Value") }
+    function Get-CimInstance { param($ClassName) [pscustomobject]@{ LastBootUpTime = $bootTime } }
     function Remove-ProvisioningSecrets { $calls.Add('cleanup') }
     function Write-BootstrapTiming { $calls.Add($args[0]) }
     function Write-Log {}
@@ -36,11 +37,13 @@ foreach ($script in 'OS-deploy.ps1', 'Get-Bootstrap.ps1', 'bootstrap.ps1', 'Writ
     $worker_pool_id = 'win11-64-24h2-hw-perf-debug'
     $ronnin_key = 'fixture'
     $bootstrapTimer = [Diagnostics.Stopwatch]::StartNew()
+    $bootTime = [datetime]::UtcNow
     $calls = [Collections.Generic.List[string]]::new()
     $maintenanceState = 'Ready'
     $failDispatch = $false
     Complete-RoninBootstrap -PuppetExitCode 2
-    if (($calls -join ',') -ne 'last_run_exit=2,cleanup,bootstrap_stage=complete,bootstrap_end,maintain_system,maintenance_task_dispatched') {
+    $expected = "first_worker_boot=$($bootTime.ToFileTimeUtc()),last_run_exit=2,cleanup,bootstrap_stage=complete,bootstrap_end,maintain_system,maintenance_task_dispatched"
+    if (($calls -join ',') -ne $expected) {
         throw "Incorrect bootstrap handoff: $calls"
     }
 
