@@ -55,7 +55,7 @@ vm:
   # shared default). Flip to true to validate the production WU path.
   windows_update: false
   skip_disabled_update_pass: false
-  disk_only_output: false
+  disk_only_output: true
 
 # Deploy-side metadata — test pool label so this never looks like production.
 sharedimage:
