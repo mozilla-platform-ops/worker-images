@@ -1533,8 +1533,8 @@ if ($__badParams.Count -gt 0) {
 }
 # === End parameter validation ===
 
-## Add a 10 second delay to view the variables above
-Start-sleep -Seconds 20
+# Optional pause for inspecting the bootstrap parameters at the console.
+# Start-Sleep -Seconds 20
 
 Set-ExecutionPolicy Unrestricted -Force -ErrorAction SilentlyContinue
 
