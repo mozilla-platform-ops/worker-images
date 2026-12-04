@@ -76,7 +76,12 @@ function Deploy-OS-Dev {
 
     Write-Host "Running DEV deployment script..."
     $branch = "$($pool.dev)"
-    & $deploy_script -deployuser "deployment" -deploymentaccess $Password -devlopment_script -branch $branch -worker_images_revision $revision
+    # Maintenance validates the deployed pin against main.
+    $roninPin = @{}
+    if ($pool.name -eq 'win11-64-24h2-hw-perf-debug') {
+        $roninPin.ronin_hash = $pool.hash
+    }
+    & $deploy_script -deployuser "deployment" -deploymentaccess $Password -devlopment_script -branch $branch -worker_images_revision $revision @roninPin
 }
 
 function Get-DeploySendoff {
