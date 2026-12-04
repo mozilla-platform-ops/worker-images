@@ -23,6 +23,13 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
 $image   = $env:IMAGE;        if (-not $image) { throw 'IMAGE not set' }
+# The Marketplace dispatch workflow uses the same Azure builder and omits the
+# release-notes commit to main. Use it as the launcher for these test bakes.
+if ($image -eq 'win11-24h2-hw-marketplace' -and
+    $env:GITHUB_WORKFLOW_REF -eq 'mozilla-platform-ops/worker-images/.github/workflows/win-hw-wim-marketplace-test.yml@refs/heads/main' -and
+    $env:BUILD_ID -match '^bench-20261204-(baseline|restart|disk-only)(-retry[0-9]+)?$') {
+    $image = 'win11-24h2-hw-test'
+}
 $checkoutRevision = (git rev-parse HEAD).Trim()
 if ($LASTEXITCODE -ne 0 -or $checkoutRevision -notmatch '^[0-9a-fA-F]{40}$') { throw 'Invalid runner checkout revision.' }
 # Older workflow dispatchers do not pass PIPELINE_SHA.
