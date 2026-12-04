@@ -54,7 +54,7 @@ vm:
   # Testing: skip the slow full Windows Update pass for fast iteration (also the
   # shared default). Flip to true to validate the production WU path.
   windows_update: false
-  skip_disabled_update_pass: false
+  skip_disabled_update_pass: true
   disk_only_output: false
 
 # Deploy-side metadata — test pool label so this never looks like production.
