@@ -3,7 +3,6 @@ param(
     [string]$deploymentaccess,
     [string]$branch = "main",
     [string]$worker_images_revision,
-    [ValidatePattern('^[0-9a-fA-F]{40}$')][string]$ronin_hash,
     [switch]$devlopment_script = $false,
     [string]$RecoveryPool
 
@@ -1065,11 +1064,7 @@ $role = $WorkerPool -replace "-", ""
 $src_Organisation = $pool.src_Organisation
 $src_Repository = $pool.src_Repository
 $src_Branch = $pool.src_Branch
-$hash = if ($devlopment_script -and $ronin_hash -and $WorkerPool -eq 'win11-64-24h2-hw-perf-debug') {
-    $ronin_hash
-} else {
-    $pool.hash
-}
+$hash = $pool.hash
 $secret_date = $pool.secret_date
 $puppet_version = $pool.puppet_version
 $openvox_version = $pool.openvox_version
