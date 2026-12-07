@@ -100,8 +100,9 @@ config-selected Pester tests, generates release notes, and syspreps the image.
 Azure gallery versions replicate by default to the union of the Firefox CI CPU
 and GPU pool regions in `fxci-config`: Central US, East US, East US 2, North
 Central US, South Central US, West US 2, and West US 3. The VM build location
-is separate. Set `azure.locations` on an image only when it needs a different
-replication list; update the default when the pool regions change.
+is separate. Image configs use `azure.locations: "default"` to inherit the
+list in `config/windows_production_defaults.yaml`; set a list to override it.
+Keep Packer's fallback list in `azure.pkr.hcl` in sync when pool regions change.
 
 ## Linux Image Model
 

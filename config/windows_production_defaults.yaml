@@ -2,6 +2,14 @@
 azure:
   managed_image_resource_group_name: rg-packer-worker-images
   managed_image_storage_account_type: Standard_LRS
+  locations:
+    - centralus
+    - eastus
+    - eastus2
+    - northcentralus
+    - southcentralus
+    - westus2
+    - westus3
 vm:
   spot: false
   git_version: 2.56.1.2

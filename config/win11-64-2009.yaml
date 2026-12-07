@@ -10,6 +10,7 @@ sharedimage:
 azure:
   managed_image_resource_group_name: rg-packer-worker-images
   managed_image_storage_account_type: Standard_LRS
+  locations: "default"
   build_location: eastus
 vm:
   puppet_version: "default"
