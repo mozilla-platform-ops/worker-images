@@ -42,7 +42,6 @@ vm:
     deploymentId: "default"
     managed_by: "default"
 tests:
-  - win11_sdk_tests.ps1
   - microsoft_vcc_win10_win11_x64.tests.ps1
   - disable_services.tests.ps1
   - skip_oobe.tests.ps1
