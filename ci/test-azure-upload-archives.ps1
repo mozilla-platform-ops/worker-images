@@ -11,6 +11,9 @@ function packer {
         throw 'Packer started without both upload archives.'
     }
     if ($args[0] -eq 'build') {
+        $regions = @($env:PKR_VAR_replication_regions | ConvertFrom-Json)
+        $defaults = (ConvertFrom-Yaml (Get-Content config/windows_production_defaults.yaml -Raw)).azure.locations
+        if (Compare-Object $defaults $regions) { throw "Replication defaults not passed to Packer: $regions" }
         if (($args -contains '-force') -ne ($env:PKR_VAR_config -like '*alpha*')) {
             throw 'The image overwrite policy changed.'
         }

@@ -11,9 +11,8 @@ sharedimage:
 azure:
   managed_image_resource_group_name: "default"
   managed_image_storage_account_type: "default"
+  locations: "default"
   build_location: eastus2
-  locations:
-    - eastus2
 vm:
   spot: true
   puppet_version: "default"
