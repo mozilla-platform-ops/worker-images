@@ -23,10 +23,6 @@ inputs:
     description: Optional shared UTC build date in yyyy-MM-dd format.
     required: false
     default: ''
-  max_attempts:
-    description: Maximum Packer attempts.
-    required: false
-    default: '1'
 runs:
   using: composite
   steps:
@@ -36,7 +32,6 @@ runs:
         client-id: ${{ inputs.client_id }}
         tenant-id: ${{ inputs.tenant_id }}
         subscription-id: ${{ inputs.subscription_id }}
-        enable-AzPSSession: true
 
     - name: Run Packer
       shell: pwsh
@@ -46,23 +41,6 @@ runs:
         CONFIG: ${{ inputs.config }}
         GITHUB_TOKEN: ${{ inputs.github_token }}
         IMAGE_BUILD_DATE: ${{ inputs.build_date }}
-        MAX_ATTEMPTS: ${{ inputs.max_attempts }}
         SUBSCRIPTION_ID: ${{ inputs.subscription_id }}
         TENANT_ID: ${{ inputs.tenant_id }}
-      run: |
-        if ($env:MAX_ATTEMPTS -notmatch '^\d+$' -or [int]$env:MAX_ATTEMPTS -lt 1) {
-          throw 'max_attempts must be a positive integer.'
-        }
-
-        $maxAttempts = [int]$env:MAX_ATTEMPTS
-        for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
-          Write-Host "Packer attempt $attempt of $maxAttempts"
-          try {
-            ./ci/build-azure-shared-worker-image.ps1
-            break
-          } catch {
-            if ($attempt -eq $maxAttempts) { throw }
-            Write-Warning "Packer failed (attempt $attempt): $_. Retrying in 30 seconds..."
-            Start-Sleep -Seconds 30
-          }
-        }
+      run: ./ci/build-azure-shared-worker-image.ps1

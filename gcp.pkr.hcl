@@ -89,6 +89,7 @@ variable "access_token" {
 # The Gecko seed makes the image take longer than the 5m default to register.
 source "googlecompute" "gw-fxci-gcp-l1-2404-gui-alpha" {
   disk_size                    = var.disk_size
+  disk_type                    = "pd-ssd"
   image_licenses               = ["projects/vm-options/global/licenses/enable-vmx"]
   image_name                   = var.image_name
   machine_type                 = "e2-standard-4"
@@ -124,7 +125,7 @@ source "googlecompute" "gw-fxci-gcp-l1-2404-headless-alpha" {
   disk_type                    = "pd-ssd"
   image_licenses               = ["projects/vm-options/global/licenses/enable-vmx"]
   image_name                   = var.image_name
-  machine_type                 = "e2-standard-4"
+  machine_type                 = "e2-standard-8" # NVIDIA DKMS compile scales with vCPUs
   state_timeout                = "30m"
   project_id                   = var.project_id
   source_image_family          = var.source_image_family
@@ -138,6 +139,7 @@ source "googlecompute" "gw-fxci-gcp-l1-2404-headless-alpha" {
 
 source "googlecompute" "gw-fxci-gcp-l1-2404-arm64-headless-alpha" {
   disk_size                    = var.disk_size
+  disk_type                    = "pd-ssd"
   image_licenses               = ["projects/vm-options/global/licenses/enable-vmx"]
   image_name                   = var.image_name
   machine_type                 = "t2a-standard-8"
@@ -154,6 +156,7 @@ source "googlecompute" "gw-fxci-gcp-l1-2404-arm64-headless-alpha" {
 
 source "googlecompute" "trusted-gw-fxci-gcp-l3-2404-arm64-headless-alpha" {
   disk_size                    = var.disk_size
+  disk_type                    = "pd-ssd"
   image_licenses               = ["projects/vm-options/global/licenses/enable-vmx"]
   image_name                   = var.image_name
   machine_type                 = "t2a-standard-8"
@@ -195,7 +198,7 @@ build {
     ]
     execute_command     = "sudo -S bash -c '{{ .Vars }} {{ .Path }}'"
     expect_disconnect   = true
-    pause_after         = "90s"
+    pause_after         = "30s"
     start_retry_timeout = "30m"
     scripts             = ["${path.cwd}/scripts/linux/common/reboot.sh"]
   }
@@ -315,8 +318,7 @@ build {
   provisioner "shell" {
     execute_command     = "sudo -S sh -c '{{ .Vars }} {{ .Path }}'"
     expect_disconnect   = true
-    pause_before        = "30s"
-    pause_after         = "90s"
+    pause_after         = "30s"
     start_retry_timeout = "30m"
     scripts = [
       "${path.cwd}/scripts/linux/common/reboot.sh"
@@ -341,8 +343,7 @@ build {
     ]
     execute_command     = "sudo -S sh -c '{{ .Vars }} {{ .Path }}'"
     expect_disconnect   = true
-    pause_before        = "30s"
-    pause_after         = "90s"
+    pause_after         = "30s"
     start_retry_timeout = "30m"
     scripts = [
       "${path.cwd}/scripts/linux/common/reboot.sh"
@@ -355,7 +356,6 @@ build {
       "googlecompute.trusted-gw-fxci-gcp-l3-2404-arm64-headless-alpha"
     ]
     execute_command = "sudo -S bash -c '{{ .Vars }} {{ .Path }}'"
-    pause_before    = "90s"
     environment_vars = [
       "cotkey=${local.cotkey}",
       "use_keyvault=${var.use_keyvault}"
@@ -371,7 +371,6 @@ build {
   ## Run all tests
   provisioner "shell" {
     execute_command = "sudo -S bash -c '{{ .Vars }} {{ .Path }}'"
-    pause_before    = "90s"
     environment_vars = [
       "CLOUD=google",
       "TC_ARCH=${var.tc_arch}",

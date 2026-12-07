@@ -21,7 +21,11 @@ jobs:
       group: release-notes-main
       cancel-in-progress: false
     steps:
+      # Check out main, not the dispatch ref, so the pull below cannot replay
+      # branch commits onto main and stop on a rebase conflict.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
       # Pull before download so notes another job already committed are
       # overwritten in place instead of blocking the pull as untracked files.
       - name: Pull latest main
