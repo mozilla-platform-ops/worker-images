@@ -25,14 +25,12 @@ function Initialize-GeckoCacheSeed {
         $null = Invoke-DownloadWithRetry -Url "$tc/queue/v1/task/$decision/artifacts/public/parameters.yml" -Path "$temp\parameters.yml"
         $revision = [regex]::Match((Get-Content -Raw "$temp\parameters.yml"), '(?m)^head_git_rev:\s*([0-9a-f]{40})\s*$').Groups[1].Value
         if (-not $revision) { throw "No autoland Git revision in decision $decision" }
-        $state = @{}
-        $created = [DateTime]::UtcNow.ToString('o')
-        $level = $env:GECKO_SEED_LEVEL
-        $full = Join-Path $temp 'git-full/src'
-        $shallow = Join-Path $temp 'git-shallow/src'
-        New-GitSeed $revision 'https://github.com/mozilla-firefox/firefox' $full $shallow
-        Add-SeedCache "gecko-level-$level-checkouts-git" (Split-Path -Parent $full) 'C:\caches' $state $created
-        Add-SeedCache "gecko-level-$level-checkouts-git-shallow" (Split-Path -Parent $shallow) 'C:\caches' $state $created
+        $null = Invoke-DownloadWithRetry -Url "$tc/queue/v1/task/$decision/artifacts/public/run-task-git" -Path "$temp\run-task-git"
+        $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath "$temp\run-task-git").Hash.ToLowerInvariant()
+        $name = "gecko-level-$env:GECKO_SEED_LEVEL-checkouts-git-shallow-v3-$($hash.Substring(0, 20))"
+        $cache = Join-Path 'C:\caches' $name
+        New-GitSeed $revision 'https://github.com/mozilla-firefox/firefox' $cache
+        $state = @{ $name = @(@{ key = $name; location = $cache; created = [DateTime]::UtcNow.ToString('o') }) }
         Write-SeedState $state $stateFile
     }
     finally {
