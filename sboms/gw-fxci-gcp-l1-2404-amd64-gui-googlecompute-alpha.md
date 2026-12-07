@@ -3,7 +3,7 @@
 ## Build provenance
 
 - Image name: gw-fxci-gcp-l1-2404-amd64-gui-googlecompute-alpha
-- Taskcluster version: 116.0.0
+- Taskcluster version: 118.0.0
 - Taskcluster ref: unknown
 - Architecture: AMD64
 - Source image family: ubuntu-2404-lts-amd64
@@ -13,26 +13,27 @@
 ## Operating system
 
 - OS: Ubuntu 24.04.5 LTS (Noble Numbat)
-- Kernel: Linux 7.0.0-1017-gcp x86_64 GNU/Linux
+- Kernel: Linux 7.0.0-1021-gcp x86_64 GNU/Linux
 - Machine architecture: x86_64
 
 ## Taskcluster tools
 
 | Name | Version |
 | --- | --- |
-| generic-worker | generic-worker (multiuser engine) 116.0.0 [ revision: https://github.com/taskcluster/taskcluster/commits/6eefed4737bf5d80472213277a9b1f42e972b9b9 ] |
-| start-worker | start-worker 116.0.0 |
-| livelog | livelog 116.0.0 |
-| taskcluster-proxy | Taskcluster proxy 116.0.0 (git revision 6eefed4737bf5d80472213277a9b1f42e972b9b9) |
+| generic-worker | generic-worker (multiuser engine) 118.0.0 [ revision: https://github.com/taskcluster/taskcluster/commits/dabda29f7bf4ce5482f3176a371b571373abcb9a ] |
+| start-worker | start-worker 118.0.0 |
+| livelog | livelog 118.0.0 |
+| taskcluster-proxy | Taskcluster proxy 118.0.0 (git revision dabda29f7bf4ce5482f3176a371b571373abcb9a) |
 
 ## Preloaded caches
 
 | Type | Cache | Source |
 | --- | --- | --- |
-| Gecko Git | gecko-level-1-checkouts-git-shallow-v3-cadd81afc99c4c16b89e | mozilla-firefox/firefox@775bcb4819101a5113e1cb0b47b8f04b79645ffb |
-| Gecko Git | gecko-level-3-checkouts-git-shallow-v3-cadd81afc99c4c16b89e | mozilla-firefox/firefox@775bcb4819101a5113e1cb0b47b8f04b79645ffb |
-| Docker image | docker-image-static-analysis-build | [Mp1W1ZYsSjGFwN3rzDMY8A](https://firefox-ci-tc.services.mozilla.com/tasks/Mp1W1ZYsSjGFwN3rzDMY8A) |
-| Docker image | docker-image-lint | [ROAKrUiLRF2ikQXYl-8hOA](https://firefox-ci-tc.services.mozilla.com/tasks/ROAKrUiLRF2ikQXYl-8hOA) |
+| Gecko Git | gecko-level-1-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@8db5fdd81c8c98c62877e9397d462ae25579e0e2 |
+| Gecko Git | gecko-level-3-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@8db5fdd81c8c98c62877e9397d462ae25579e0e2 |
+| Gecko Git | gecko-level-1-checkouts-git-shallow-v1 | mozilla-firefox/firefox@8db5fdd81c8c98c62877e9397d462ae25579e0e2 |
+| Docker image | docker-image-static-analysis-build | [Jc0dkMb6Q8GvngO_X0BNag](https://firefox-ci-tc.services.mozilla.com/tasks/Jc0dkMb6Q8GvngO_X0BNag) |
+| Docker image | docker-image-lint | [SlKoftBjQNaBN4tq6BbOvA](https://firefox-ci-tc.services.mozilla.com/tasks/SlKoftBjQNaBN4tq6BbOvA) |
 
 ## Python packages
 
@@ -184,9 +185,9 @@
 | bind9-dnsutils | 1:9.18.39-0ubuntu0.24.04.9 | amd64 |
 | bind9-host | 1:9.18.39-0ubuntu0.24.04.9 | amd64 |
 | bind9-libs:amd64 | 1:9.18.39-0ubuntu0.24.04.9 | amd64 |
-| binutils | 2.42-4ubuntu2.10 | amd64 |
-| binutils-common:amd64 | 2.42-4ubuntu2.10 | amd64 |
-| binutils-x86-64-linux-gnu | 2.42-4ubuntu2.10 | amd64 |
+| binutils | 2.42-4ubuntu2.11 | amd64 |
+| binutils-common:amd64 | 2.42-4ubuntu2.11 | amd64 |
+| binutils-x86-64-linux-gnu | 2.42-4ubuntu2.11 | amd64 |
 | blt | 2.5.3+dfsg-7build1 | amd64 |
 | bluez | 5.72-0ubuntu5.8 | amd64 |
 | bluez-cups | 5.72-0ubuntu5.8 | amd64 |
@@ -196,8 +197,8 @@
 | bpftrace | 0.20.2-1ubuntu4.3 | amd64 |
 | bridge-utils | 1.7.1-1ubuntu2 | amd64 |
 | brltty | 6.6-4ubuntu5 | amd64 |
-| bsdextrautils | 2.39.3-9ubuntu6.6 | amd64 |
-| bsdutils | 1:2.39.3-9ubuntu6.6 | amd64 |
+| bsdextrautils | 2.39.3-9ubuntu6.7 | amd64 |
+| bsdutils | 1:2.39.3-9ubuntu6.7 | amd64 |
 | btrfs-progs | 6.6.3-1.1build2 | amd64 |
 | bubblewrap | 0.9.0-1ubuntu0.3 | amd64 |
 | build-essential | 12.10ubuntu1 | amd64 |
@@ -206,7 +207,7 @@
 | busybox-static | 1:1.36.1-6ubuntu3.1 | amd64 |
 | byobu | 6.11-0ubuntu1.1 | all |
 | bzip2 | 1.0.8-5.1ubuntu0.1 | amd64 |
-| ca-certificates | 20260816ubuntu0.24.04.2 | all |
+| ca-certificates | 20261130ubuntu0.24.04.1 | all |
 | cabextract | 1.11-2 | amd64 |
 | catatonit | 0.1.7-1 | amd64 |
 | chrony | 4.5-1ubuntu4.2 | amd64 |
@@ -280,11 +281,11 @@
 | dns-root-data | 2024071801~ubuntu0.24.04.1 | all |
 | dnsmasq-base | 2.91-0ubuntu0.24.04.2 | amd64 |
 | docbook-xml | 4.5-12 | all |
-| docker-buildx-plugin | 0.39.0-1~ubuntu.24.04~noble | amd64 |
+| docker-buildx-plugin | 0.39.1-1~ubuntu.24.04~noble | amd64 |
 | docker-ce | 5:29.5.3-1~ubuntu.24.04~noble | amd64 |
 | docker-ce-cli | 5:29.5.3-1~ubuntu.24.04~noble | amd64 |
-| docker-ce-rootless-extras | 5:29.10.0-1~ubuntu.24.04~noble | amd64 |
-| docker-compose-plugin | 5.8.0-1~ubuntu.24.04~noble | amd64 |
+| docker-ce-rootless-extras | 5:29.10.1-1~ubuntu.24.04~noble | amd64 |
+| docker-compose-plugin | 5.8.1-1~ubuntu.24.04~noble | amd64 |
 | dosfstools | 4.2-1.1build1 | amd64 |
 | dpkg | 1.22.6ubuntu6.6 | amd64 |
 | dpkg-dev | 1.22.6ubuntu6.6 | all |
@@ -295,10 +296,10 @@
 | eatmydata | 131-1ubuntu1 | all |
 | ed | 1.20.1-1 | amd64 |
 | efibootmgr | 18-1build2 | amd64 |
-| eject | 2.39.3-9ubuntu6.6 | amd64 |
+| eject | 2.39.3-9ubuntu6.7 | amd64 |
 | emacsen-common | 3.0.5 | all |
 | enchant-2 | 2.3.3-2build2 | amd64 |
-| eog | 45.3-1ubuntu2 | amd64 |
+| eog | 45.3-1ubuntu2.1 | amd64 |
 | espeak-ng-data:amd64 | 1.51+dfsg-12build1 | amd64 |
 | ethtool | 1:6.7-1build1 | amd64 |
 | evince | 46.3.1-0ubuntu1.1 | amd64 |
@@ -306,7 +307,7 @@
 | evolution-data-server | 3.52.3-0ubuntu1.2 | amd64 |
 | evolution-data-server-common | 3.52.3-0ubuntu1.2 | all |
 | fakeroot | 1.33-1 | amd64 |
-| fdisk | 2.39.3-9ubuntu6.6 | amd64 |
+| fdisk | 2.39.3-9ubuntu6.7 | amd64 |
 | file | 1:5.45-3build1 | amd64 |
 | file-roller | 44.3-0ubuntu2 | amd64 |
 | finalrd | 9build1 | all |
@@ -353,7 +354,7 @@
 | gcr4 | 4.2.0-5 | amd64 |
 | gdb | 15.1-1ubuntu1~24.04.1 | amd64 |
 | gdisk | 1.0.10-1build1 | amd64 |
-| gdm3 | 46.2-1ubuntu1~24.04.9 | amd64 |
+| gdm3 | 46.2-1ubuntu1~24.04.11 | amd64 |
 | geoclue-2.0 | 2.7.0-3ubuntu7 | amd64 |
 | geocode-glib-common | 3.26.3-6build3 | all |
 | gettext-base | 0.21-14ubuntu2 | amd64 |
@@ -369,7 +370,7 @@
 | gir1.2-gcr-4:amd64 | 4.2.0-5 | amd64 |
 | gir1.2-gdesktopenums-3.0:amd64 | 46.1-0ubuntu1 | amd64 |
 | gir1.2-gdkpixbuf-2.0:amd64 | 2.42.10+dfsg-3ubuntu3.3 | amd64 |
-| gir1.2-gdm-1.0 | 46.2-1ubuntu1~24.04.9 | amd64 |
+| gir1.2-gdm-1.0 | 46.2-1ubuntu1~24.04.11 | amd64 |
 | gir1.2-geoclue-2.0:amd64 | 2.7.0-3ubuntu7 | amd64 |
 | gir1.2-girepository-2.0:amd64 | 1.80.1-1 | amd64 |
 | gir1.2-glib-2.0:amd64 | 2.80.0-6ubuntu3.10 | amd64 |
@@ -381,7 +382,7 @@
 | gir1.2-gnomedesktop-4.0:amd64 | 44.0-5build2 | amd64 |
 | gir1.2-graphene-1.0:amd64 | 1.10.8-3build2 | amd64 |
 | gir1.2-gst-plugins-base-1.0:amd64 | 1.24.2-1ubuntu0.7 | amd64 |
-| gir1.2-gstreamer-1.0:amd64 | 1.24.2-1ubuntu0.1 | amd64 |
+| gir1.2-gstreamer-1.0:amd64 | 1.24.2-1ubuntu0.2 | amd64 |
 | gir1.2-gtk-3.0:amd64 | 3.24.41-4ubuntu1.3 | amd64 |
 | gir1.2-gtk-4.0:amd64 | 4.14.5+ds-0ubuntu0.10 | amd64 |
 | gir1.2-gudev-1.0:amd64 | 1:238-5ubuntu1 | amd64 |
@@ -392,7 +393,7 @@
 | gir1.2-javascriptcoregtk-4.1:amd64 | 2.52.6-0ubuntu0.24.04.2 | amd64 |
 | gir1.2-javascriptcoregtk-6.0:amd64 | 2.52.6-0ubuntu0.24.04.2 | amd64 |
 | gir1.2-mutter-14:amd64 | 46.2-1ubuntu0.24.04.18 | amd64 |
-| gir1.2-nm-1.0:amd64 | 1.46.0-1ubuntu2.8 | amd64 |
+| gir1.2-nm-1.0:amd64 | 1.46.0-1ubuntu2.9 | amd64 |
 | gir1.2-nma4-1.0:amd64 | 1.10.6-3ubuntu0.1 | amd64 |
 | gir1.2-notify-0.7:amd64 | 0.8.3-1build2 | amd64 |
 | gir1.2-packagekitglib-1.0 | 1.2.8-2ubuntu1.5 | amd64 |
@@ -413,8 +414,8 @@
 | gir1.2-webkit-6.0:amd64 | 2.52.6-0ubuntu0.24.04.2 | amd64 |
 | gir1.2-webkit2-4.1:amd64 | 2.52.6-0ubuntu0.24.04.2 | amd64 |
 | gir1.2-wnck-3.0:amd64 | 43.0-3build4 | amd64 |
-| git | 1:2.43.0-1ubuntu7.4 | amd64 |
-| git-man | 1:2.43.0-1ubuntu7.4 | all |
+| git | 1:2.43.0-1ubuntu7.5 | amd64 |
+| git-man | 1:2.43.0-1ubuntu7.5 | all |
 | gjs | 1.80.2-1build2 | amd64 |
 | gkbd-capplet | 3.28.1-1build3 | amd64 |
 | glib-networking-common | 2.80.0-1build1 | all |
@@ -447,8 +448,8 @@
 | gnome-session-common | 46.0-1ubuntu4 | all |
 | gnome-settings-daemon | 46.0-1ubuntu1.24.04.1 | amd64 |
 | gnome-settings-daemon-common | 46.0-1ubuntu1.24.04.1 | all |
-| gnome-shell | 46.0-0ubuntu6~24.04.17 | amd64 |
-| gnome-shell-common | 46.0-0ubuntu6~24.04.17 | all |
+| gnome-shell | 46.0-0ubuntu6~24.04.18 | amd64 |
+| gnome-shell-common | 46.0-0ubuntu6~24.04.18 | all |
 | gnome-shell-extension-appindicator | 58-1ubuntu24.04.1 | all |
 | gnome-shell-extension-desktop-icons-ng | 46+really47.0.9-1ubuntu5 | all |
 | gnome-shell-extension-ubuntu-dock | 90ubuntu3 | all |
@@ -468,9 +469,9 @@
 | gnupg-utils | 2.4.4-2ubuntu17.6 | amd64 |
 | golang-github-containers-common | 0.57.4+ds1-2ubuntu0.2 | all |
 | golang-github-containers-image | 5.29.2-2 | all |
-| google-compute-engine | 20260819.00-0ubuntu1~24.04.0 | all |
+| google-compute-engine | 20261025.00-0ubuntu2~24.04.0~ppa1 | all |
 | google-compute-engine-oslogin | 20260814.00-0ubuntu1~24.04.0 | amd64 |
-| google-guest-agent | 20250116.00-0ubuntu1~24.04.4 | amd64 |
+| google-guest-agent | 20260819.00+~20260819.00-0ubuntu2~24.04.0~ppa4 | amd64 |
 | google-osconfig-agent | 20251028.00-0ubuntu2~24.04.0 | amd64 |
 | gpg | 2.4.4-2ubuntu17.6 | amd64 |
 | gpg-agent | 2.4.4-2ubuntu17.6 | amd64 |
@@ -492,16 +493,16 @@
 | gsettings-ubuntu-schemas | 0.0.7+21.10.20210712-0ubuntu3 | all |
 | gstreamer1.0-alsa:amd64 | 1.24.2-1ubuntu0.7 | amd64 |
 | gstreamer1.0-gl:amd64 | 1.24.2-1ubuntu0.7 | amd64 |
-| gstreamer1.0-gtk3:amd64 | 1.24.2-1ubuntu1.8 | amd64 |
+| gstreamer1.0-gtk3:amd64 | 1.24.2-1ubuntu1.10 | amd64 |
 | gstreamer1.0-libav:amd64 | 1.24.1-1build1 | amd64 |
 | gstreamer1.0-libcamera:amd64 | 0.2.0-3fakesync1build6 | amd64 |
 | gstreamer1.0-packagekit | 1.2.8-2ubuntu1.5 | amd64 |
 | gstreamer1.0-pipewire:amd64 | 1.0.5-1ubuntu3.3 | amd64 |
 | gstreamer1.0-plugins-base-apps | 1.24.2-1ubuntu0.7 | amd64 |
 | gstreamer1.0-plugins-base:amd64 | 1.24.2-1ubuntu0.7 | amd64 |
-| gstreamer1.0-plugins-good:amd64 | 1.24.2-1ubuntu1.8 | amd64 |
+| gstreamer1.0-plugins-good:amd64 | 1.24.2-1ubuntu1.10 | amd64 |
 | gstreamer1.0-plugins-ugly:amd64 | 1.24.1-1build1 | amd64 |
-| gstreamer1.0-tools | 1.24.2-1ubuntu0.1 | amd64 |
+| gstreamer1.0-tools | 1.24.2-1ubuntu0.2 | amd64 |
 | gstreamer1.0-vaapi:amd64 | 1.24.2-1 | amd64 |
 | gstreamer1.0-x:amd64 | 1.24.2-1ubuntu0.7 | amd64 |
 | gtk-update-icon-cache | 3.24.41-4ubuntu1.3 | amd64 |
@@ -515,12 +516,12 @@
 | gvfs:amd64 | 1.54.4-0ubuntu1~24.04.5 | amd64 |
 | gzip | 1.12-1ubuntu3.2 | amd64 |
 | hdparm | 9.65+ds-1build1 | amd64 |
-| heif-gdk-pixbuf:amd64 | 1.17.6-1ubuntu4.9 | amd64 |
-| heif-thumbnailer | 1.17.6-1ubuntu4.9 | amd64 |
+| heif-gdk-pixbuf:amd64 | 1.17.6-1ubuntu4.10 | amd64 |
+| heif-thumbnailer | 1.17.6-1ubuntu4.10 | amd64 |
 | hicolor-icon-theme | 0.17-2 | all |
 | hostname | 3.23+nmu2ubuntu2 | amd64 |
-| hplip | 3.23.12+dfsg0-0ubuntu5.3 | amd64 |
-| hplip-data | 3.23.12+dfsg0-0ubuntu5.3 | all |
+| hplip | 3.23.12+dfsg0-0ubuntu5.4 | amd64 |
+| hplip-data | 3.23.12+dfsg0-0ubuntu5.4 | all |
 | htop | 3.3.0-4build1 | amd64 |
 | humanity-icon-theme | 0.6.16 | all |
 | hunspell-en-us | 1:2020.12.07-2 | all |
@@ -532,7 +533,7 @@
 | ibus-gtk:amd64 | 1.5.29-2 | amd64 |
 | ibus-table | 1.17.4-2 | all |
 | ibverbs-providers:amd64 | 50.0-2ubuntu0.2 | amd64 |
-| icu-devtools | 74.2-1ubuntu3.1 | amd64 |
+| icu-devtools | 74.2-1ubuntu3.3 | amd64 |
 | ieee-data | 20220827.1 | all |
 | iio-sensor-proxy | 3.5-1build2 | amd64 |
 | im-config | 0.57-2 | all |
@@ -554,7 +555,7 @@
 | ipxe-qemu-256k-compat-efi-roms | 1.0.0+git-20150424.a25a16d-0ubuntu5 | all |
 | iso-codes | 4.16.0-1 | all |
 | javascript-common | 11+nmu1 | all |
-| jq | 1.7.1-3ubuntu0.24.04.2 | amd64 |
+| jq | 1.7.1-3ubuntu0.24.04.3 | amd64 |
 | kbd | 2.6.4-2ubuntu2 | amd64 |
 | kerneloops | 0.12+git20140509-6ubuntu8 | amd64 |
 | keyboard-configuration | 1.226ubuntu1.1 | all |
@@ -562,7 +563,7 @@
 | klibc-utils | 2.0.13-4ubuntu0.2 | amd64 |
 | kmod | 31+20240202-2ubuntu7.2 | amd64 |
 | kpartx | 0.9.4-5ubuntu8.2 | amd64 |
-| krb5-locales | 1.20.1-6ubuntu2.10 | all |
+| krb5-locales | 1.20.1-6ubuntu2.12 | all |
 | landscape-common | 24.02-0ubuntu5.7 | amd64 |
 | language-selector-common | 0.225 | all |
 | language-selector-gnome | 0.225 | all |
@@ -591,8 +592,8 @@
 | libargon2-1:amd64 | 0~20190702+dfsg-4build1 | amd64 |
 | libaribb24-0t64:amd64 | 1.0.3-2.1build2 | amd64 |
 | libasan8:amd64 | 14.2.0-4ubuntu2~24.04.1 | amd64 |
-| libasound2-data | 1.2.11-1ubuntu0.3 | all |
-| libasound2t64:amd64 | 1.2.11-1ubuntu0.3 | amd64 |
+| libasound2-data | 1.2.11-1ubuntu0.6 | all |
+| libasound2t64:amd64 | 1.2.11-1ubuntu0.6 | amd64 |
 | libaspell15:amd64 | 0.60.8.1-1build1 | amd64 |
 | libass9:amd64 | 1:0.17.1-2build1 | amd64 |
 | libassuan0:amd64 | 2.5.6-1build1 | amd64 |
@@ -603,7 +604,7 @@
 | libatk1.0-0t64:amd64 | 2.52.0-1build1 | amd64 |
 | libatm1t64:amd64 | 1:2.5.1-5.1build1 | amd64 |
 | libatomic1:amd64 | 14.2.0-4ubuntu2~24.04.1 | amd64 |
-| libatopology2t64:amd64 | 1.2.11-1ubuntu0.3 | amd64 |
+| libatopology2t64:amd64 | 1.2.11-1ubuntu0.6 | amd64 |
 | libatspi2.0-0t64:amd64 | 2.52.0-1build1 | amd64 |
 | libattr1:amd64 | 1:2.5.2-1ubuntu0.1 | amd64 |
 | libaudit-common | 1:3.1.2-2.1ubuntu0.1 | all |
@@ -627,9 +628,9 @@
 | libbabeltrace1:amd64 | 1.5.11-3build3 | amd64 |
 | libbasicobjects0t64:amd64 | 0.6.2-2.1build1 | amd64 |
 | libbdplus0:amd64 | 0.2.0-3build1 | amd64 |
-| libbinutils:amd64 | 2.42-4ubuntu2.10 | amd64 |
+| libbinutils:amd64 | 2.42-4ubuntu2.11 | amd64 |
 | libblas3:amd64 | 3.12.0-3build1.1 | amd64 |
-| libblkid1:amd64 | 2.39.3-9ubuntu6.6 | amd64 |
+| libblkid1:amd64 | 2.39.3-9ubuntu6.7 | amd64 |
 | libblockdev-crypto3:amd64 | 3.1.1-1ubuntu0.1 | amd64 |
 | libblockdev-fs3:amd64 | 3.1.1-1ubuntu0.1 | amd64 |
 | libblockdev-loop3:amd64 | 3.1.1-1ubuntu0.1 | amd64 |
@@ -641,9 +642,9 @@
 | libblockdev3:amd64 | 3.1.1-1ubuntu0.1 | amd64 |
 | libbluetooth3:amd64 | 5.72-0ubuntu5.8 | amd64 |
 | libbluray2:amd64 | 1:1.3.4-1build1 | amd64 |
-| libboost-iostreams1.83.0:amd64 | 1.83.0-2.1ubuntu3.2 | amd64 |
-| libboost-locale1.83.0:amd64 | 1.83.0-2.1ubuntu3.2 | amd64 |
-| libboost-thread1.83.0:amd64 | 1.83.0-2.1ubuntu3.2 | amd64 |
+| libboost-iostreams1.83.0:amd64 | 1.83.0-2.1ubuntu3.3 | amd64 |
+| libboost-locale1.83.0:amd64 | 1.83.0-2.1ubuntu3.3 | amd64 |
+| libboost-thread1.83.0:amd64 | 1.83.0-2.1ubuntu3.3 | amd64 |
 | libbpf1:amd64 | 1:1.3.0-2build2 | amd64 |
 | libbpfcc:amd64 | 0.29.1+ds-1ubuntu7 | amd64 |
 | libbrlapi0.8:amd64 | 6.6-4ubuntu5 | amd64 |
@@ -703,8 +704,8 @@
 | libcrypt-dev:amd64 | 1:4.4.36-4build1 | amd64 |
 | libcrypt1:amd64 | 1:4.4.36-4build1 | amd64 |
 | libcryptsetup12:amd64 | 2:2.7.0-1ubuntu4.2 | amd64 |
-| libctf-nobfd0:amd64 | 2.42-4ubuntu2.10 | amd64 |
-| libctf0:amd64 | 2.42-4ubuntu2.10 | amd64 |
+| libctf-nobfd0:amd64 | 2.42-4ubuntu2.11 | amd64 |
+| libctf0:amd64 | 2.42-4ubuntu2.11 | amd64 |
 | libcue2:amd64 | 2.2.1-4.1build1 | amd64 |
 | libcups2t64:amd64 | 2.4.7-1.2ubuntu7.14 | amd64 |
 | libcupsfilters2-common | 2.0.0-0ubuntu7.2 | all |
@@ -724,8 +725,8 @@
 | libdbusmenu-gtk3-4:amd64 | 18.10.20180917~bzr492+repack1-3.1ubuntu5 | amd64 |
 | libdconf1:amd64 | 0.40.0-4ubuntu0.1 | amd64 |
 | libdebconfclient0:amd64 | 0.271ubuntu3 | amd64 |
-| libdebuginfod-common | 0.190-1.1ubuntu0.1 | all |
-| libdebuginfod1t64:amd64 | 0.190-1.1ubuntu0.1 | amd64 |
+| libdebuginfod-common | 0.190-1.1ubuntu0.2 | all |
+| libdebuginfod1t64:amd64 | 0.190-1.1ubuntu0.2 | amd64 |
 | libdecor-0-0:amd64 | 0.2.2-1build2 | amd64 |
 | libdecor-0-plugin-1-gtk:amd64 | 0.2.2-1build2 | amd64 |
 | libdee-1.0-4:amd64 | 1.2.7+17.10.20170616-7build5 | amd64 |
@@ -747,7 +748,7 @@
 | libduktape207:amd64 | 2.7.0+tests-0ubuntu3 | amd64 |
 | libdv4t64:amd64 | 1.0.0-17.1build1 | amd64 |
 | libdvdread8t64:amd64 | 6.1.3-1.1build1 | amd64 |
-| libdw1t64:amd64 | 0.190-1.1ubuntu0.1 | amd64 |
+| libdw1t64:amd64 | 0.190-1.1ubuntu0.2 | amd64 |
 | libe-book-0.1-1:amd64 | 0.1.3-2build6 | amd64 |
 | libeatmydata1:amd64 | 131-1ubuntu1 | amd64 |
 | libebackend-1.2-11t64:amd64 | 3.52.3-0ubuntu1.2 | amd64 |
@@ -767,10 +768,10 @@
 | libegl1:amd64 | 1.7.0-1build1 | amd64 |
 | libei1:amd64 | 1.2.1-1 | amd64 |
 | libeis1:amd64 | 1.2.1-1 | amd64 |
-| libelf1t64:amd64 | 0.190-1.1ubuntu0.1 | amd64 |
+| libelf1t64:amd64 | 0.190-1.1ubuntu0.2 | amd64 |
 | libenchant-2-2:amd64 | 2.3.3-2build2 | amd64 |
 | libencode-locale-perl | 1.05-3 | all |
-| libeot0:amd64 | 0.01-5build3 | amd64 |
+| libeot0:amd64 | 0.01-5+deb13u1build0.24.04.1 | amd64 |
 | libepoxy0:amd64 | 1.5.10-1build1 | amd64 |
 | libepubgen-0.1-1:amd64 | 0.1.1-1ubuntu6 | amd64 |
 | liberror-perl | 0.17029-2 | all |
@@ -779,21 +780,21 @@
 | libetonyek-0.1-1:amd64 | 0.1.10-5build1 | amd64 |
 | libevdev2:amd64 | 1.13.1+dfsg-1build1 | amd64 |
 | libevdocument3-4t64:amd64 | 46.3.1-0ubuntu1.1 | amd64 |
-| libevent-2.1-7t64:amd64 | 2.1.12-stable-9ubuntu2.2 | amd64 |
-| libevent-core-2.1-7t64:amd64 | 2.1.12-stable-9ubuntu2.2 | amd64 |
+| libevent-2.1-7t64:amd64 | 2.1.12-stable-9ubuntu2.3 | amd64 |
+| libevent-core-2.1-7t64:amd64 | 2.1.12-stable-9ubuntu2.3 | amd64 |
 | libevview3-3t64:amd64 | 46.3.1-0ubuntu1.1 | amd64 |
 | libexempi8:amd64 | 2.6.5-1build1 | amd64 |
 | libexif12:amd64 | 0.6.24-1ubuntu0.24.04.1 | amd64 |
 | libexiv2-27:amd64 | 0.27.6-1ubuntu0.3 | amd64 |
-| libexpat1-dev:amd64 | 2.6.1-2ubuntu0.6 | amd64 |
-| libexpat1:amd64 | 2.6.1-2ubuntu0.6 | amd64 |
+| libexpat1-dev:amd64 | 2.6.1-2ubuntu0.8 | amd64 |
+| libexpat1:amd64 | 2.6.1-2ubuntu0.8 | amd64 |
 | libext2fs2t64:amd64 | 1.47.0-2.4~exp1ubuntu4.1 | amd64 |
 | libexttextcat-2.0-0:amd64 | 3.4.7-1build1 | amd64 |
 | libexttextcat-data | 3.4.7-1build1 | all |
 | libextutils-depends-perl | 0.8001-2 | all |
 | libfakeroot:amd64 | 1.33-1 | amd64 |
 | libfastjson4:amd64 | 1.2304.0-1build1 | amd64 |
-| libfdisk1:amd64 | 2.39.3-9ubuntu6.6 | amd64 |
+| libfdisk1:amd64 | 2.39.3-9ubuntu6.7 | amd64 |
 | libfdt1:amd64 | 1.7.0-2build1 | amd64 |
 | libffi-dev:amd64 | 3.4.6-1build1 | amd64 |
 | libffi8:amd64 | 3.4.6-1build1 | amd64 |
@@ -815,9 +816,9 @@
 | libfprint-2-tod1:amd64 | 1:1.94.7+tod1-0ubuntu5~24.04.9 | amd64 |
 | libfreeaptx0:amd64 | 0.1.1-2build1 | amd64 |
 | libfreehand-0.1-1 | 0.1.2-3build3 | amd64 |
-| libfreerdp-client3-3:amd64 | 3.32.2+dfsg-0ubuntu0.24.04.1 | amd64 |
-| libfreerdp-server3-3:amd64 | 3.32.2+dfsg-0ubuntu0.24.04.1 | amd64 |
-| libfreerdp3-3:amd64 | 3.32.2+dfsg-0ubuntu0.24.04.1 | amd64 |
+| libfreerdp-client3-3:amd64 | 3.33.1+dfsg-0ubuntu0.24.04.1 | amd64 |
+| libfreerdp-server3-3:amd64 | 3.33.1+dfsg-0ubuntu0.24.04.1 | amd64 |
+| libfreerdp3-3:amd64 | 3.33.1+dfsg-0ubuntu0.24.04.1 | amd64 |
 | libfreetype6:amd64 | 2.13.2+dfsg-1ubuntu0.2 | amd64 |
 | libfribidi0:amd64 | 1.0.13-3build1 | amd64 |
 | libftdi1-2:amd64 | 1.5-6build5 | amd64 |
@@ -844,7 +845,7 @@
 | libgdk-pixbuf-2.0-0:amd64 | 2.42.10+dfsg-3ubuntu3.3 | amd64 |
 | libgdk-pixbuf2.0-bin | 2.42.10+dfsg-3ubuntu3.3 | amd64 |
 | libgdk-pixbuf2.0-common | 2.42.10+dfsg-3ubuntu3.3 | all |
-| libgdm1 | 46.2-1ubuntu1~24.04.9 | amd64 |
+| libgdm1 | 46.2-1ubuntu1~24.04.11 | amd64 |
 | libgee-0.8-2:amd64 | 0.20.6-1build2 | amd64 |
 | libgeoclue-2-0:amd64 | 2.7.0-3ubuntu7 | amd64 |
 | libgeocode-glib-2-0:amd64 | 3.26.3-6build3 | amd64 |
@@ -886,15 +887,15 @@
 | libgomp1:amd64 | 14.2.0-4ubuntu2~24.04.1 | amd64 |
 | libgpg-error-l10n | 1.47-3build2.1 | all |
 | libgpg-error0:amd64 | 1.47-3build2.1 | amd64 |
-| libgpgme11t64:amd64 | 1.18.0-4.1ubuntu4 | amd64 |
-| libgpgmepp6t64:amd64 | 1.18.0-4.1ubuntu4 | amd64 |
+| libgpgme11t64:amd64 | 1.18.0-4.1ubuntu4.1 | amd64 |
+| libgpgmepp6t64:amd64 | 1.18.0-4.1ubuntu4.1 | amd64 |
 | libgphoto2-6t64:amd64 | 2.5.31-2.1ubuntu1.2 | amd64 |
 | libgphoto2-l10n | 2.5.31-2.1ubuntu1.2 | all |
 | libgphoto2-port12t64:amd64 | 2.5.31-2.1ubuntu1.2 | amd64 |
 | libgpm2:amd64 | 1.20.7-11 | amd64 |
 | libgpod-common | 0.8.3-19.1ubuntu4 | amd64 |
 | libgpod4t64:amd64 | 0.8.3-19.1ubuntu4 | amd64 |
-| libgprofng0:amd64 | 2.42-4ubuntu2.10 | amd64 |
+| libgprofng0:amd64 | 2.42-4ubuntu2.11 | amd64 |
 | libgraphene-1.0-0:amd64 | 1.10.8-3build2 | amd64 |
 | libgraphite2-3:amd64 | 1.3.14-2ubuntu0.24.04.1 | amd64 |
 | libgrilo-0.3-0:amd64 | 0.3.16-1build3 | amd64 |
@@ -907,13 +908,13 @@
 | libgsound0t64:amd64 | 1.0.3-3.2build2 | amd64 |
 | libgspell-1-2:amd64 | 1.12.2-1build4 | amd64 |
 | libgspell-1-common | 1.12.2-1build4 | all |
-| libgssapi-krb5-2:amd64 | 1.20.1-6ubuntu2.10 | amd64 |
+| libgssapi-krb5-2:amd64 | 1.20.1-6ubuntu2.12 | amd64 |
 | libgssdp-1.6-0:amd64 | 1.6.3-1build3 | amd64 |
 | libgstreamer-gl1.0-0:amd64 | 1.24.2-1ubuntu0.7 | amd64 |
 | libgstreamer-plugins-bad1.0-0:amd64 | 1.24.2-1ubuntu4 | amd64 |
 | libgstreamer-plugins-base1.0-0:amd64 | 1.24.2-1ubuntu0.7 | amd64 |
-| libgstreamer-plugins-good1.0-0:amd64 | 1.24.2-1ubuntu1.8 | amd64 |
-| libgstreamer1.0-0:amd64 | 1.24.2-1ubuntu0.1 | amd64 |
+| libgstreamer-plugins-good1.0-0:amd64 | 1.24.2-1ubuntu1.10 | amd64 |
+| libgstreamer1.0-0:amd64 | 1.24.2-1ubuntu0.2 | amd64 |
 | libgtk-3-0t64:amd64 | 3.24.41-4ubuntu1.3 | amd64 |
 | libgtk-3-bin | 3.24.41-4ubuntu1.3 | amd64 |
 | libgtk-3-common | 3.24.41-4ubuntu1.3 | all |
@@ -943,11 +944,11 @@
 | libharfbuzz-gobject0:amd64 | 8.3.0-2build2 | amd64 |
 | libharfbuzz-icu0:amd64 | 8.3.0-2build2 | amd64 |
 | libharfbuzz0b:amd64 | 8.3.0-2build2 | amd64 |
-| libheif-plugin-aomdec:amd64 | 1.17.6-1ubuntu4.9 | amd64 |
-| libheif-plugin-aomenc:amd64 | 1.17.6-1ubuntu4.9 | amd64 |
-| libheif1:amd64 | 1.17.6-1ubuntu4.9 | amd64 |
+| libheif-plugin-aomdec:amd64 | 1.17.6-1ubuntu4.10 | amd64 |
+| libheif-plugin-aomenc:amd64 | 1.17.6-1ubuntu4.10 | amd64 |
+| libheif1:amd64 | 1.17.6-1ubuntu4.10 | amd64 |
 | libhogweed6t64:amd64 | 3.9.1-2.2build1.1 | amd64 |
-| libhpmud0:amd64 | 3.23.12+dfsg0-0ubuntu5.3 | amd64 |
+| libhpmud0:amd64 | 3.23.12+dfsg0-0ubuntu5.4 | amd64 |
 | libhtml-form-perl | 6.11-1 | all |
 | libhtml-format-perl | 2.16-2 | all |
 | libhtml-parser-perl:amd64 | 3.81-1ubuntu0.1 | amd64 |
@@ -967,8 +968,8 @@
 | libibverbs1:amd64 | 50.0-2ubuntu0.2 | amd64 |
 | libical3t64:amd64 | 3.0.17-1.1build3 | amd64 |
 | libice6:amd64 | 2:1.0.10-1build3 | amd64 |
-| libicu-dev:amd64 | 74.2-1ubuntu3.1 | amd64 |
-| libicu74:amd64 | 74.2-1ubuntu3.1 | amd64 |
+| libicu-dev:amd64 | 74.2-1ubuntu3.3 | amd64 |
+| libicu74:amd64 | 74.2-1ubuntu3.3 | amd64 |
 | libidn12:amd64 | 1.42-1ubuntu0.1 | amd64 |
 | libidn2-0:amd64 | 2.3.7-2build1.1 | amd64 |
 | libiec61883-0:amd64 | 1.2.0-6build1 | amd64 |
@@ -1006,7 +1007,7 @@
 | libjcat1:amd64 | 0.2.3-1~ubuntu0.24.04.1 | amd64 |
 | libjpeg-turbo8:amd64 | 2.1.5-2ubuntu2 | amd64 |
 | libjpeg8:amd64 | 8c-2ubuntu11 | amd64 |
-| libjq1:amd64 | 1.7.1-3ubuntu0.24.04.2 | amd64 |
+| libjq1:amd64 | 1.7.1-3ubuntu0.24.04.3 | amd64 |
 | libjs-jquery | 3.6.1+dfsg+~3.5.14-1 | all |
 | libjs-sphinxdoc | 7.2.6-6 | all |
 | libjs-underscore | 1.13.4~dfsg+~1.11.4-3 | all |
@@ -1014,13 +1015,13 @@
 | libjson-glib-1.0-0:amd64 | 1.8.0-2build2 | amd64 |
 | libjson-glib-1.0-common | 1.8.0-2build2 | all |
 | libjxl0.7:amd64 | 0.7.0-10.2ubuntu6.1 | amd64 |
-| libk5crypto3:amd64 | 1.20.1-6ubuntu2.10 | amd64 |
+| libk5crypto3:amd64 | 1.20.1-6ubuntu2.12 | amd64 |
 | libkeyutils1:amd64 | 1.6.3-3build1 | amd64 |
 | libklibc:amd64 | 2.0.13-4ubuntu0.2 | amd64 |
 | libkmod2:amd64 | 31+20240202-2ubuntu7.2 | amd64 |
 | libkpathsea6:amd64 | 2023.20230311.66589-9build3 | amd64 |
-| libkrb5-3:amd64 | 1.20.1-6ubuntu2.10 | amd64 |
-| libkrb5support0:amd64 | 1.20.1-6ubuntu2.10 | amd64 |
+| libkrb5-3:amd64 | 1.20.1-6ubuntu2.12 | amd64 |
+| libkrb5support0:amd64 | 1.20.1-6ubuntu2.12 | amd64 |
 | libksba8:amd64 | 1.6.6-1build1 | amd64 |
 | liblangtag-common | 0.6.7-1build2 | all |
 | liblangtag1:amd64 | 0.6.7-1build2 | amd64 |
@@ -1032,7 +1033,7 @@
 | libldacbt-enc2:amd64 | 2.0.2.3+git20200429+ed310a0-4ubuntu2 | amd64 |
 | libldap-common | 2.6.10+dfsg-0ubuntu0.24.04.1 | all |
 | libldap2:amd64 | 2.6.10+dfsg-0ubuntu0.24.04.1 | amd64 |
-| libldb2:amd64 | 2:2.8.0+samba4.19.5+dfsg-4ubuntu9.8 | amd64 |
+| libldb2:amd64 | 2:2.8.0+samba4.19.5+dfsg-4ubuntu9.9 | amd64 |
 | liblerc4:amd64 | 4.0.0+ds-4ubuntu2 | amd64 |
 | liblilv-0-0:amd64 | 0.24.22-1build1 | amd64 |
 | liblirc-client0t64:amd64 | 0.10.2-0.8build1 | amd64 |
@@ -1077,7 +1078,7 @@
 | libmnl0:amd64 | 1.0.5-2build1 | amd64 |
 | libmodule-find-perl | 0.16-2 | all |
 | libmodule-scandeps-perl | 1.35-1ubuntu0.24.04.1 | all |
-| libmount1:amd64 | 2.39.3-9ubuntu6.6 | amd64 |
+| libmount1:amd64 | 2.39.3-9ubuntu6.7 | amd64 |
 | libmozjs-115-0t64:amd64 | 115.10.0-1 | amd64 |
 | libmp3lame0:amd64 | 3.100-6build1 | amd64 |
 | libmpc3:amd64 | 1.3.1-1build1.1 | amd64 |
@@ -1113,14 +1114,14 @@
 | libnfnetlink0:amd64 | 1.0.2-2build1 | amd64 |
 | libnfs14:amd64 | 5.0.2-1ubuntu0.24.04.2 | amd64 |
 | libnfsidmap1:amd64 | 1:2.6.4-3ubuntu5.1 | amd64 |
-| libnftables1:amd64 | 1.0.9-1ubuntu0.1 | amd64 |
+| libnftables1:amd64 | 1.0.9-1ubuntu0.2 | amd64 |
 | libnftnl11:amd64 | 1.2.6-2build1 | amd64 |
-| libnghttp2-14:amd64 | 1.59.0-1ubuntu0.4 | amd64 |
+| libnghttp2-14:amd64 | 1.59.0-1ubuntu0.5 | amd64 |
 | libnice10:amd64 | 0.1.21-2build3 | amd64 |
 | libnl-3-200:amd64 | 3.7.0-0.3build1.1 | amd64 |
 | libnl-genl-3-200:amd64 | 3.7.0-0.3build1.1 | amd64 |
 | libnl-route-3-200:amd64 | 3.7.0-0.3build1.1 | amd64 |
-| libnm0:amd64 | 1.46.0-1ubuntu2.8 | amd64 |
+| libnm0:amd64 | 1.46.0-1ubuntu2.9 | amd64 |
 | libnma-common | 1.10.6-3ubuntu0.1 | all |
 | libnma-gtk4-0:amd64 | 1.10.6-3ubuntu0.1 | amd64 |
 | libnma0:amd64 | 1.10.6-3ubuntu0.1 | amd64 |
@@ -1131,9 +1132,9 @@
 | libnpth0t64:amd64 | 1.6-3.1build1 | amd64 |
 | libnspr4:amd64 | 2:4.35-1.1build1 | amd64 |
 | libnss-mdns:amd64 | 0.15.1-4build1 | amd64 |
-| libnss-mymachines:amd64 | 255.4-1ubuntu8.18 | amd64 |
+| libnss-mymachines:amd64 | 255.4-1ubuntu8.19 | amd64 |
 | libnss-sss:amd64 | 2.9.4-1.1ubuntu6.9 | amd64 |
-| libnss-systemd:amd64 | 255.4-1ubuntu8.18 | amd64 |
+| libnss-systemd:amd64 | 255.4-1ubuntu8.19 | amd64 |
 | libnss3:amd64 | 2:3.98-1ubuntu0.3 | amd64 |
 | libntfs-3g89t64:amd64 | 1:2022.10.3-1.2ubuntu3.2 | amd64 |
 | libnuma1:amd64 | 2.0.18-1ubuntu0.24.04.1 | amd64 |
@@ -1144,7 +1145,7 @@
 | libopencore-amrnb0:amd64 | 0.1.6-1build1 | amd64 |
 | libopencore-amrwb0:amd64 | 0.1.6-1build1 | amd64 |
 | libopengl0:amd64 | 1.7.0-1build1 | amd64 |
-| libopeniscsiusr | 2.1.9-3ubuntu5.5 | amd64 |
+| libopeniscsiusr | 2.1.9-3ubuntu5.6 | amd64 |
 | libopenjp2-7:amd64 | 2.5.0-2ubuntu0.5 | amd64 |
 | libopenmpt0t64:amd64 | 0.7.3-1.1build3 | amd64 |
 | libopus0:amd64 | 1.4-1build1 | amd64 |
@@ -1162,7 +1163,7 @@
 | libpam-pwquality:amd64 | 1.4.5-3build1 | amd64 |
 | libpam-runtime | 1.5.3-5ubuntu5.7 | all |
 | libpam-sss:amd64 | 2.9.4-1.1ubuntu6.9 | amd64 |
-| libpam-systemd:amd64 | 255.4-1ubuntu8.18 | amd64 |
+| libpam-systemd:amd64 | 255.4-1ubuntu8.19 | amd64 |
 | libpam0g:amd64 | 1.5.3-5ubuntu5.7 | amd64 |
 | libpango-1.0-0:amd64 | 1.52.1+ds-1build1 | amd64 |
 | libpangocairo-1.0-0:amd64 | 1.52.1+ds-1build1 | amd64 |
@@ -1171,9 +1172,9 @@
 | libpangoxft-1.0-0:amd64 | 1.52.1+ds-1build1 | amd64 |
 | libpaper-utils | 1.1.29build1 | amd64 |
 | libpaper1:amd64 | 1.1.29build1 | amd64 |
-| libparted2t64:amd64 | 3.6-4build1 | amd64 |
+| libparted2t64:amd64 | 3.6-4ubuntu0.1 | amd64 |
 | libpath-utils1t64:amd64 | 0.6.2-2.1build1 | amd64 |
-| libpcap0.8t64:amd64 | 1.10.4-4.1ubuntu3.1 | amd64 |
+| libpcap0.8t64:amd64 | 1.10.4-4.1ubuntu3.2 | amd64 |
 | libpcaudio0:amd64 | 1.2-2build3 | amd64 |
 | libpci3:amd64 | 1:3.10.0-2build1 | amd64 |
 | libpciaccess0:amd64 | 0.17-3ubuntu0.24.04.3 | amd64 |
@@ -1225,10 +1226,10 @@
 | libpwquality1:amd64 | 1.4.5-3build1 | amd64 |
 | libpython3-dev:amd64 | 3.12.3-0ubuntu2.1 | amd64 |
 | libpython3-stdlib:amd64 | 3.12.3-0ubuntu2.1 | amd64 |
-| libpython3.12-dev:amd64 | 3.12.3-1ubuntu0.17 | amd64 |
-| libpython3.12-minimal:amd64 | 3.12.3-1ubuntu0.17 | amd64 |
-| libpython3.12-stdlib:amd64 | 3.12.3-1ubuntu0.17 | amd64 |
-| libpython3.12t64:amd64 | 3.12.3-1ubuntu0.17 | amd64 |
+| libpython3.12-dev:amd64 | 3.12.3-1ubuntu0.18 | amd64 |
+| libpython3.12-minimal:amd64 | 3.12.3-1ubuntu0.18 | amd64 |
+| libpython3.12-stdlib:amd64 | 3.12.3-1ubuntu0.18 | amd64 |
+| libpython3.12t64:amd64 | 3.12.3-1ubuntu0.18 | amd64 |
 | libqmi-glib5:amd64 | 1.35.2-0ubuntu2 | amd64 |
 | libqmi-proxy | 1.35.2-0ubuntu2 | amd64 |
 | libqmi-utils | 1.35.2-0ubuntu2 | amd64 |
@@ -1268,7 +1269,7 @@
 | libreoffice-uiconfig-math | 4:24.2.7-0ubuntu0.24.04.7 | all |
 | libreoffice-uiconfig-writer | 4:24.2.7-0ubuntu0.24.04.7 | all |
 | libreoffice-writer | 4:24.2.7-0ubuntu0.24.04.7 | amd64 |
-| librest-1.0-0:amd64 | 0.9.1-6build3 | amd64 |
+| librest-1.0-0:amd64 | 0.9.1-6+deb12u1build0.24.04.1 | amd64 |
 | librevenge-0.0-0:amd64 | 0.0.5-3build1 | amd64 |
 | librhythmbox-core10:amd64 | 3.4.7-2ubuntu6 | amd64 |
 | librist4:amd64 | 0.2.10+dfsg-2 | amd64 |
@@ -1284,12 +1285,12 @@
 | librygel-server-2.8-0:amd64 | 0.42.5-1ubuntu3 | amd64 |
 | libsamplerate0:amd64 | 0.2.2-4build1 | amd64 |
 | libsane-common | 1.2.1-7build4 | all |
-| libsane-hpaio:amd64 | 3.23.12+dfsg0-0ubuntu5.3 | amd64 |
+| libsane-hpaio:amd64 | 3.23.12+dfsg0-0ubuntu5.4 | amd64 |
 | libsane1:amd64 | 1.2.1-7build4 | amd64 |
-| libsasl2-2:amd64 | 2.1.28+dfsg1-5ubuntu3.1 | amd64 |
-| libsasl2-modules-db:amd64 | 2.1.28+dfsg1-5ubuntu3.1 | amd64 |
-| libsasl2-modules-gssapi-mit:amd64 | 2.1.28+dfsg1-5ubuntu3.1 | amd64 |
-| libsasl2-modules:amd64 | 2.1.28+dfsg1-5ubuntu3.1 | amd64 |
+| libsasl2-2:amd64 | 2.1.28+dfsg1-5ubuntu3.2 | amd64 |
+| libsasl2-modules-db:amd64 | 2.1.28+dfsg1-5ubuntu3.2 | amd64 |
+| libsasl2-modules-gssapi-mit:amd64 | 2.1.28+dfsg1-5ubuntu3.2 | amd64 |
+| libsasl2-modules:amd64 | 2.1.28+dfsg1-5ubuntu3.2 | amd64 |
 | libsbc1:amd64 | 2.0-1build1 | amd64 |
 | libsdl2-2.0-0:amd64 | 2.30.0+dfsg-1ubuntu3.1 | amd64 |
 | libseccomp2:amd64 | 2.5.5-1ubuntu3.1 | amd64 |
@@ -1302,7 +1303,7 @@
 | libsensors5:amd64 | 1:3.6.0-9build1 | amd64 |
 | libsepol2:amd64 | 3.5-2build1 | amd64 |
 | libserd-0-0:amd64 | 0.32.2-1 | amd64 |
-| libsframe1:amd64 | 2.42-4ubuntu2.10 | amd64 |
+| libsframe1:amd64 | 2.42-4ubuntu2.11 | amd64 |
 | libsgutils2-1.46-2:amd64 | 1.46-3ubuntu4.1 | amd64 |
 | libsharpyuv0:amd64 | 1.3.2-0.4build3 | amd64 |
 | libshine3:amd64 | 3.1.1-2build1 | amd64 |
@@ -1310,14 +1311,14 @@
 | libsidplay1v5:amd64 | 1.36.60-1build1 | amd64 |
 | libsigc++-3.0-0:amd64 | 3.6.0-2 | amd64 |
 | libsigsegv2:amd64 | 2.14-1ubuntu2 | amd64 |
-| libslang2:amd64 | 2.3.3-3build2 | amd64 |
+| libslang2:amd64 | 2.3.3-3ubuntu0.1 | amd64 |
 | libslirp0:amd64 | 4.7.0-1ubuntu3.1 | amd64 |
 | libsm6:amd64 | 2:1.2.3-1build3 | amd64 |
-| libsmartcols1:amd64 | 2.39.3-9ubuntu6.6 | amd64 |
-| libsmbclient0:amd64 | 2:4.19.5+dfsg-4ubuntu9.8 | amd64 |
+| libsmartcols1:amd64 | 2.39.3-9ubuntu6.7 | amd64 |
+| libsmbclient0:amd64 | 2:4.19.5+dfsg-4ubuntu9.9 | amd64 |
 | libsnapd-glib-2-1:amd64 | 1.64-0ubuntu5 | amd64 |
 | libsnappy1v5:amd64 | 1.1.10-1build1 | amd64 |
-| libsndfile1:amd64 | 1.2.2-1ubuntu5.24.04.1 | amd64 |
+| libsndfile1:amd64 | 1.2.2-1ubuntu5.24.04.2 | amd64 |
 | libsnmp-base | 5.9.4+dfsg-1.1ubuntu3.3 | all |
 | libsnmp40t64:amd64 | 5.9.4+dfsg-1.1ubuntu3.3 | amd64 |
 | libsodium23:amd64 | 1.0.18-1ubuntu0.24.04.1 | amd64 |
@@ -1338,17 +1339,17 @@
 | libspa-0.2-modules:amd64 | 1.0.5-1ubuntu3.3 | amd64 |
 | libspectre1:amd64 | 0.2.12-1build2 | amd64 |
 | libspeechd2:amd64 | 0.12.0~rc2-2build3 | amd64 |
-| libspeex1:amd64 | 1.2.1-2ubuntu2.24.04.1 | amd64 |
+| libspeex1:amd64 | 1.2.1-2ubuntu2.24.04.2 | amd64 |
 | libspeexdsp1:amd64 | 1.2.1-1ubuntu3 | amd64 |
 | libsphinxbase3t64:amd64 | 0.8+5prealpha+1-17build2 | amd64 |
 | libspice-server1:amd64 | 0.15.1-1build2 | amd64 |
-| libsqlite3-0:amd64 | 3.45.1-1ubuntu2.9 | amd64 |
+| libsqlite3-0:amd64 | 3.45.1-1ubuntu2.12 | amd64 |
 | libsratom-0-0:amd64 | 0.6.16-1build1 | amd64 |
 | libsrt1.5-gnutls:amd64 | 1.5.3-1build2 | amd64 |
 | libss2:amd64 | 1.47.0-2.4~exp1ubuntu4.1 | amd64 |
-| libssh-4:amd64 | 0.10.6-2ubuntu0.5 | amd64 |
-| libssh-gcrypt-4:amd64 | 0.10.6-2ubuntu0.5 | amd64 |
-| libssl3t64:amd64 | 3.0.13-0ubuntu3.16 | amd64 |
+| libssh-4:amd64 | 0.10.6-2ubuntu0.6 | amd64 |
+| libssh-gcrypt-4:amd64 | 0.10.6-2ubuntu0.6 | amd64 |
+| libssl3t64:amd64 | 3.0.13-0ubuntu3.18 | amd64 |
 | libsss-certmap0 | 2.9.4-1.1ubuntu6.9 | amd64 |
 | libsss-idmap0 | 2.9.4-1.1ubuntu6.9 | amd64 |
 | libsss-nss-idmap0 | 2.9.4-1.1ubuntu6.9 | amd64 |
@@ -1362,10 +1363,10 @@
 | libswresample4:amd64 | 7:6.1.1-3ubuntu5 | amd64 |
 | libswscale7:amd64 | 7:6.1.1-3ubuntu5 | amd64 |
 | libsynctex2:amd64 | 2023.20230311.66589-9build3 | amd64 |
-| libsystemd-shared:amd64 | 255.4-1ubuntu8.18 | amd64 |
-| libsystemd0:amd64 | 255.4-1ubuntu8.18 | amd64 |
-| libtag1v5-vanilla:amd64 | 1.13.1-1build1 | amd64 |
-| libtag1v5:amd64 | 1.13.1-1build1 | amd64 |
+| libsystemd-shared:amd64 | 255.4-1ubuntu8.19 | amd64 |
+| libsystemd0:amd64 | 255.4-1ubuntu8.19 | amd64 |
+| libtag1v5-vanilla:amd64 | 1.13.1-1ubuntu0.1 | amd64 |
+| libtag1v5:amd64 | 1.13.1-1ubuntu0.1 | amd64 |
 | libtalloc2:amd64 | 2.4.2-1build2 | amd64 |
 | libtasn1-6:amd64 | 4.19.0-3ubuntu0.24.04.2 | amd64 |
 | libtcl8.6:amd64 | 8.6.14+dfsg-1build1 | amd64 |
@@ -1380,7 +1381,7 @@
 | libthai0:amd64 | 0.1.29-2build1 | amd64 |
 | libtheora0:amd64 | 1.1.1+dfsg.1-16.1build3 | amd64 |
 | libtie-ixhash-perl | 1.23-4 | all |
-| libtiff6:amd64 | 4.5.1+git230720-4ubuntu2.5 | amd64 |
+| libtiff6:amd64 | 4.5.1+git230720-4ubuntu2.7 | amd64 |
 | libtimedate-perl | 2.3300-2 | all |
 | libtinfo6:amd64 | 6.4+20240113-1ubuntu2.2 | amd64 |
 | libtirpc-common | 1.3.4+ds-1.1build1 | all |
@@ -1411,7 +1412,7 @@
 | libu2f-udev | 1.1.10-3build3 | all |
 | libubsan1:amd64 | 14.2.0-4ubuntu2~24.04.1 | amd64 |
 | libuchardet0:amd64 | 0.0.8-1build1 | amd64 |
-| libudev1:amd64 | 255.4-1ubuntu8.18 | amd64 |
+| libudev1:amd64 | 255.4-1ubuntu8.19 | amd64 |
 | libudfread0:amd64 | 1.1.2-1build1 | amd64 |
 | libudisks2-0:amd64 | 2.10.1-6ubuntu1.5 | amd64 |
 | libunibreak5:amd64 | 5.1-2build1 | amd64 |
@@ -1433,7 +1434,7 @@
 | libusbmuxd6:amd64 | 2.0.2-4build3 | amd64 |
 | libusbredirparser1t64:amd64 | 0.13.0-2.1build1 | amd64 |
 | libutempter0:amd64 | 1.2.1-3build1 | amd64 |
-| libuuid1:amd64 | 2.39.3-9ubuntu6.6 | amd64 |
+| libuuid1:amd64 | 2.39.3-9ubuntu6.7 | amd64 |
 | libuv1t64:amd64 | 1.48.0-1.1build1 | amd64 |
 | libv4l-0t64:amd64 | 1.26.1-4build3 | amd64 |
 | libv4lconvert0t64:amd64 | 1.26.1-4build3 | amd64 |
@@ -1444,16 +1445,16 @@
 | libvdpau1:amd64 | 1.5-2build1 | amd64 |
 | libvidstab1.1:amd64 | 1.1.0-2build1 | amd64 |
 | libvirglrenderer1:amd64 | 1.0.0-1ubuntu2 | amd64 |
-| libvirt-clients | 10.0.0-2ubuntu8.19 | amd64 |
-| libvirt-daemon | 10.0.0-2ubuntu8.19 | amd64 |
-| libvirt-daemon-config-network | 10.0.0-2ubuntu8.19 | all |
-| libvirt-daemon-config-nwfilter | 10.0.0-2ubuntu8.19 | all |
-| libvirt-daemon-driver-qemu | 10.0.0-2ubuntu8.19 | amd64 |
-| libvirt-daemon-system | 10.0.0-2ubuntu8.19 | amd64 |
-| libvirt-daemon-system-systemd | 10.0.0-2ubuntu8.19 | all |
-| libvirt-l10n | 10.0.0-2ubuntu8.19 | all |
-| libvirt0:amd64 | 10.0.0-2ubuntu8.19 | amd64 |
-| libvisio-0.1-1:amd64 | 0.1.7-1build9 | amd64 |
+| libvirt-clients | 10.0.0-2ubuntu8.20 | amd64 |
+| libvirt-daemon | 10.0.0-2ubuntu8.20 | amd64 |
+| libvirt-daemon-config-network | 10.0.0-2ubuntu8.20 | all |
+| libvirt-daemon-config-nwfilter | 10.0.0-2ubuntu8.20 | all |
+| libvirt-daemon-driver-qemu | 10.0.0-2ubuntu8.20 | amd64 |
+| libvirt-daemon-system | 10.0.0-2ubuntu8.20 | amd64 |
+| libvirt-daemon-system-systemd | 10.0.0-2ubuntu8.20 | all |
+| libvirt-l10n | 10.0.0-2ubuntu8.20 | all |
+| libvirt0:amd64 | 10.0.0-2ubuntu8.20 | amd64 |
+| libvisio-0.1-1:amd64 | 0.1.7-1+deb13u1build0.24.04.1 | amd64 |
 | libvisual-0.4-0:amd64 | 0.4.2-2build1 | amd64 |
 | libvncclient1:amd64 | 0.9.14+dfsg-1ubuntu0.2 | amd64 |
 | libvo-amrwbenc0:amd64 | 0.1.3-2build1 | amd64 |
@@ -1473,7 +1474,7 @@
 | libwayland-cursor0:amd64 | 1.22.0-2.1build1 | amd64 |
 | libwayland-egl1:amd64 | 1.22.0-2.1build1 | amd64 |
 | libwayland-server0:amd64 | 1.22.0-2.1build1 | amd64 |
-| libwbclient0:amd64 | 2:4.19.5+dfsg-4ubuntu9.8 | amd64 |
+| libwbclient0:amd64 | 2:4.19.5+dfsg-4ubuntu9.9 | amd64 |
 | libwebkit2gtk-4.1-0:amd64 | 2.52.6-0ubuntu0.24.04.2 | amd64 |
 | libwebkitgtk-6.0-4:amd64 | 2.52.6-0ubuntu0.24.04.2 | amd64 |
 | libwebp7:amd64 | 1.3.2-0.4build3 | amd64 |
@@ -1482,7 +1483,7 @@
 | libwebrtc-audio-processing1:amd64 | 0.3.1-0ubuntu6 | amd64 |
 | libwhoopsie-preferences0 | 23build3 | amd64 |
 | libwhoopsie0:amd64 | 0.2.77ubuntu0.1 | amd64 |
-| libwinpr3-3:amd64 | 3.32.2+dfsg-0ubuntu0.24.04.1 | amd64 |
+| libwinpr3-3:amd64 | 3.33.1+dfsg-0ubuntu0.24.04.1 | amd64 |
 | libwireplumber-0.4-0:amd64 | 0.4.17-1ubuntu4.1 | amd64 |
 | libwmf-0.2-7-gtk:amd64 | 0.2.13-1.1build3 | amd64 |
 | libwmf-0.2-7:amd64 | 0.2.13-1.1build3 | amd64 |
@@ -1535,7 +1536,7 @@
 | libxfixes3:amd64 | 1:6.0.0-2build1 | amd64 |
 | libxfont2:amd64 | 1:2.0.6-1+deb13u1build0.24.04.2 | amd64 |
 | libxft2:amd64 | 2.3.6-1build1 | amd64 |
-| libxi6:amd64 | 2:1.8.1-1build1 | amd64 |
+| libxi6:amd64 | 2:1.8.1-1ubuntu0.1 | amd64 |
 | libxinerama1:amd64 | 2:1.1.4-3build1 | amd64 |
 | libxkbcommon-x11-0:amd64 | 1.6.0-1build1 | amd64 |
 | libxkbcommon0:amd64 | 1.6.0-1build1 | amd64 |
@@ -1556,7 +1557,7 @@
 | libxmuu1:amd64 | 2:1.1.3-3build2 | amd64 |
 | libxpm4:amd64 | 1:3.5.17-1ubuntu0.24.04.2 | amd64 |
 | libxrandr2:amd64 | 2:1.5.2-2build1 | amd64 |
-| libxrender1:amd64 | 1:0.9.10-1.1build1 | amd64 |
+| libxrender1:amd64 | 1:0.9.10-1.1ubuntu0.1 | amd64 |
 | libxres1:amd64 | 2:1.2.1-1build1 | amd64 |
 | libxshmfence1:amd64 | 1.3-1build5 | amd64 |
 | libxslt1.1:amd64 | 1.1.39-0exp1ubuntu0.24.04.3 | amd64 |
@@ -1578,25 +1579,25 @@
 | libzimg2:amd64 | 3.0.5+ds1-1build1 | amd64 |
 | libzix-0-0:amd64 | 0.4.2-2build1 | amd64 |
 | libzmq5:amd64 | 4.3.5-1build2 | amd64 |
-| libzstd1:amd64 | 1.5.5+dfsg2-2build1.1 | amd64 |
+| libzstd1:amd64 | 1.5.5+dfsg2-2ubuntu0.1 | amd64 |
 | libzvbi-common | 0.2.42-2 | all |
 | libzvbi0t64:amd64 | 0.2.42-2 | amd64 |
 | linux-base | 4.5ubuntu9+24.04.2 | all |
-| linux-gcp | 7.0.0-1017.19~24.04.1 | amd64 |
-| linux-gcp-7.0-headers-7.0.0-1017 | 7.0.0-1017.19~24.04.1 | amd64 |
-| linux-gcp-7.0-tools-7.0.0-1017 | 7.0.0-1017.19~24.04.1 | amd64 |
-| linux-headers-7.0.0-1017-gcp | 7.0.0-1017.19~24.04.1 | amd64 |
-| linux-headers-gcp | 7.0.0-1017.19~24.04.1 | amd64 |
-| linux-image-7.0.0-1017-gcp | 7.0.0-1017.19~24.04.1 | amd64 |
-| linux-image-gcp | 7.0.0-1017.19~24.04.1 | amd64 |
-| linux-libc-dev:amd64 | 6.8.0-149.149 | amd64 |
+| linux-gcp | 7.0.0-1021.23~24.04.1 | amd64 |
+| linux-gcp-7.0-headers-7.0.0-1021 | 7.0.0-1021.23~24.04.1 | amd64 |
+| linux-gcp-7.0-tools-7.0.0-1021 | 7.0.0-1021.23~24.04.1 | amd64 |
+| linux-headers-7.0.0-1021-gcp | 7.0.0-1021.23~24.04.1 | amd64 |
+| linux-headers-gcp | 7.0.0-1021.23~24.04.1 | amd64 |
+| linux-image-7.0.0-1021-gcp | 7.0.0-1021.23~24.04.1 | amd64 |
+| linux-image-gcp | 7.0.0-1021.23~24.04.1 | amd64 |
+| linux-libc-dev:amd64 | 6.8.0-155.155 | amd64 |
 | linux-modules-6.17.0-1022-gcp | 6.17.0-1022.25 | amd64 |
-| linux-modules-7.0.0-1017-gcp | 7.0.0-1017.19~24.04.1 | amd64 |
+| linux-modules-7.0.0-1021-gcp | 7.0.0-1021.23~24.04.1 | amd64 |
 | linux-modules-extra-6.17.0-1022-gcp | 6.17.0-1022.25 | amd64 |
 | linux-modules-extra-gcp | 6.17.0-1022.25 | amd64 |
 | linux-sound-base | 1.0.25+dfsg-0ubuntu7 | all |
-| linux-tools-7.0.0-1017-gcp | 7.0.0-1017.19~24.04.1 | amd64 |
-| linux-tools-common | 6.8.0-149.149 | all |
+| linux-tools-7.0.0-1021-gcp | 7.0.0-1021.23~24.04.1 | amd64 |
+| linux-tools-common | 6.8.0-155.155 | all |
 | llvm | 1:18.0-59~exp2 | amd64 |
 | llvm-18 | 1:18.1.3-1ubuntu1 | amd64 |
 | llvm-18-dev | 1:18.1.3-1ubuntu1 | amd64 |
@@ -1637,7 +1638,7 @@
 | modemmanager | 1.23.4-0ubuntu2 | amd64 |
 | mokutil | 0.6.0-2build3 | amd64 |
 | motd-news-config | 13ubuntu10.5 | all |
-| mount | 2.39.3-9ubuntu6.6 | amd64 |
+| mount | 2.39.3-9ubuntu6.7 | amd64 |
 | mousetweaks | 3.32.0-4build2 | amd64 |
 | mscompress | 0.4-10build1 | amd64 |
 | msr-tools | 1.3-5ubuntu0.1 | amd64 |
@@ -1653,21 +1654,21 @@
 | ncurses-base | 6.4+20240113-1ubuntu2.2 | all |
 | ncurses-bin | 6.4+20240113-1ubuntu2.2 | amd64 |
 | ncurses-term | 6.4+20240113-1ubuntu2.2 | all |
-| needrestart | 3.6-7ubuntu4.5 | all |
+| needrestart | 3.6-7ubuntu4.6 | all |
 | netavark | 1.4.0-4 | amd64 |
 | netbase | 6.4 | all |
 | netcat-openbsd | 1.226-1ubuntu2 | amd64 |
 | netplan-generator | 1.1.2-8ubuntu1~24.04.3 | amd64 |
 | netplan.io | 1.1.2-8ubuntu1~24.04.3 | amd64 |
-| network-manager | 1.46.0-1ubuntu2.8 | amd64 |
-| network-manager-config-connectivity-ubuntu | 1.46.0-1ubuntu2.8 | all |
+| network-manager | 1.46.0-1ubuntu2.9 | amd64 |
+| network-manager-config-connectivity-ubuntu | 1.46.0-1ubuntu2.9 | all |
 | network-manager-gnome | 1.34.0-1ubuntu3 | amd64 |
 | network-manager-openvpn | 1.10.2-4ubuntu0.2 | amd64 |
 | network-manager-openvpn-gnome | 1.10.2-4ubuntu0.2 | amd64 |
 | network-manager-pptp | 1.2.12-3build2 | amd64 |
 | network-manager-pptp-gnome | 1.2.12-3build2 | amd64 |
 | networkd-dispatcher | 2.2.4-1 | all |
-| nftables | 1.0.9-1ubuntu0.1 | amd64 |
+| nftables | 1.0.9-1ubuntu0.2 | amd64 |
 | node-acorn | 8.8.1+ds+~cs25.17.7-2 | all |
 | node-busboy | 1.6.0+~cs2.6.0-2 | all |
 | node-cjs-module-lexer | 1.2.3+dfsg-1 | all |
@@ -1679,13 +1680,13 @@
 | numactl | 2.0.18-1ubuntu0.24.04.1 | amd64 |
 | nvme-cli | 2.8-1ubuntu0.1 | amd64 |
 | ocl-icd-libopencl1:amd64 | 2.3.2-1build1 | amd64 |
-| open-iscsi | 2.1.9-3ubuntu5.5 | amd64 |
+| open-iscsi | 2.1.9-3ubuntu5.6 | amd64 |
 | open-vm-tools | 2:13.0.10-0ubuntu0.24.04.2 | amd64 |
 | openprinting-ppds | 20230202-1 | all |
 | openssh-client | 1:9.6p1-3ubuntu13.20 | amd64 |
 | openssh-server | 1:9.6p1-3ubuntu13.20 | amd64 |
 | openssh-sftp-server | 1:9.6p1-3ubuntu13.20 | amd64 |
-| openssl | 3.0.13-0ubuntu3.16 | amd64 |
+| openssl | 3.0.13-0ubuntu3.18 | amd64 |
 | openvpn | 2.6.19-0ubuntu0.24.04.5 | amd64 |
 | orca | 46.1-1ubuntu1 | all |
 | os-prober | 1.81ubuntu4 | amd64 |
@@ -1696,7 +1697,7 @@
 | packagekit | 1.2.8-2ubuntu1.5 | amd64 |
 | packagekit-tools | 1.2.8-2ubuntu1.5 | amd64 |
 | packages-microsoft-prod | 1.2-ubuntu24.04 | all |
-| parted | 3.6-4build1 | amd64 |
+| parted | 3.6-4ubuntu0.1 | amd64 |
 | passt | 0.0~git20240220.1e6f92b-1 | amd64 |
 | passwd | 1:4.13+dfsg1-4ubuntu3.2 | amd64 |
 | pastebinit | 1.6.2-1 | all |
@@ -1738,11 +1739,11 @@
 | printer-driver-c2esp | 27-11ubuntu7 | amd64 |
 | printer-driver-foo2zjs | 20200505dfsg0-2ubuntu6 | amd64 |
 | printer-driver-foo2zjs-common | 20200505dfsg0-2ubuntu6 | all |
-| printer-driver-hpcups | 3.23.12+dfsg0-0ubuntu5.3 | amd64 |
+| printer-driver-hpcups | 3.23.12+dfsg0-0ubuntu5.4 | amd64 |
 | printer-driver-m2300w | 0.51-15build2 | amd64 |
 | printer-driver-min12xxw | 0.0.9-11build3 | amd64 |
 | printer-driver-pnm2ppa | 1.13+nondbs-0ubuntu10 | amd64 |
-| printer-driver-postscript-hp | 3.23.12+dfsg0-0ubuntu5.3 | amd64 |
+| printer-driver-postscript-hp | 3.23.12+dfsg0-0ubuntu5.4 | amd64 |
 | printer-driver-ptouch | 1.7-1build2 | amd64 |
 | printer-driver-pxljr | 1.4+repack0-6build2 | amd64 |
 | printer-driver-sag-gdi | 0.1-8 | all |
@@ -1803,7 +1804,7 @@
 | python3-json-pointer | 2.0-0ubuntu1 | all |
 | python3-jsonpatch | 1.32-3 | all |
 | python3-jsonschema | 4.10.3-2ubuntu1 | all |
-| python3-jwt | 2.7.0-1ubuntu0.4 | all |
+| python3-jwt | 2.7.0-1ubuntu0.6 | all |
 | python3-launchpadlib | 1.11.0-6 | all |
 | python3-lazr.restfulclient | 0.14.6-1 | all |
 | python3-lazr.uri | 1.0.6-3 | all |
@@ -1820,7 +1821,7 @@
 | python3-netifaces:amd64 | 0.11.0-2build3 | amd64 |
 | python3-netplan | 1.1.2-8ubuntu1~24.04.3 | amd64 |
 | python3-newt:amd64 | 0.52.24-2ubuntu2 | amd64 |
-| python3-oauthlib | 3.2.2-1 | all |
+| python3-oauthlib | 3.2.2-1ubuntu0.1 | all |
 | python3-olefile | 0.46-3 | all |
 | python3-openssl | 23.2.0-1ubuntu0.1 | all |
 | python3-packaging | 24.0-1 | all |
@@ -1866,36 +1867,36 @@
 | python3-zope.interface | 6.1-1build1 | amd64 |
 | python3-zstandard | 0.22.0-1build1 | amd64 |
 | python3-zstd | 1.5.5.1-1build1 | amd64 |
-| python3.12 | 3.12.3-1ubuntu0.17 | amd64 |
-| python3.12-dev | 3.12.3-1ubuntu0.17 | amd64 |
-| python3.12-minimal | 3.12.3-1ubuntu0.17 | amd64 |
-| python3.12-venv | 3.12.3-1ubuntu0.17 | amd64 |
-| qemu-block-extra | 1:8.2.2+ds-0ubuntu1.18 | amd64 |
-| qemu-system-common | 1:8.2.2+ds-0ubuntu1.18 | amd64 |
-| qemu-system-data | 1:8.2.2+ds-0ubuntu1.18 | all |
-| qemu-system-gui | 1:8.2.2+ds-0ubuntu1.18 | amd64 |
-| qemu-system-modules-opengl | 1:8.2.2+ds-0ubuntu1.18 | amd64 |
-| qemu-system-modules-spice | 1:8.2.2+ds-0ubuntu1.18 | amd64 |
-| qemu-system-x86 | 1:8.2.2+ds-0ubuntu1.18 | amd64 |
-| qemu-utils | 1:8.2.2+ds-0ubuntu1.18 | amd64 |
+| python3.12 | 3.12.3-1ubuntu0.18 | amd64 |
+| python3.12-dev | 3.12.3-1ubuntu0.18 | amd64 |
+| python3.12-minimal | 3.12.3-1ubuntu0.18 | amd64 |
+| python3.12-venv | 3.12.3-1ubuntu0.18 | amd64 |
+| qemu-block-extra | 1:8.2.2+ds-0ubuntu1.20 | amd64 |
+| qemu-system-common | 1:8.2.2+ds-0ubuntu1.20 | amd64 |
+| qemu-system-data | 1:8.2.2+ds-0ubuntu1.20 | all |
+| qemu-system-gui | 1:8.2.2+ds-0ubuntu1.20 | amd64 |
+| qemu-system-modules-opengl | 1:8.2.2+ds-0ubuntu1.20 | amd64 |
+| qemu-system-modules-spice | 1:8.2.2+ds-0ubuntu1.20 | amd64 |
+| qemu-system-x86 | 1:8.2.2+ds-0ubuntu1.20 | amd64 |
+| qemu-utils | 1:8.2.2+ds-0ubuntu1.20 | amd64 |
 | readline-common | 8.2-4build1 | all |
 | remmina | 1.4.43+dfsg-0ubuntu0.24.04.2 | amd64 |
 | remmina-common | 1.4.43+dfsg-0ubuntu0.24.04.2 | all |
 | remmina-plugin-rdp:amd64 | 1.4.43+dfsg-0ubuntu0.24.04.2 | amd64 |
 | remmina-plugin-secret:amd64 | 1.4.43+dfsg-0ubuntu0.24.04.2 | amd64 |
 | remmina-plugin-vnc:amd64 | 1.4.43+dfsg-0ubuntu0.24.04.2 | amd64 |
-| rfkill | 2.39.3-9ubuntu6.6 | amd64 |
+| rfkill | 2.39.3-9ubuntu6.7 | amd64 |
 | rhythmbox | 3.4.7-2ubuntu6 | amd64 |
 | rhythmbox-data | 3.4.7-2ubuntu6 | all |
 | rhythmbox-plugin-alternative-toolbar | 0.20.4-1 | all |
 | rhythmbox-plugins | 3.4.7-2ubuntu6 | amd64 |
 | rpcsvc-proto | 1.4.2-0ubuntu7 | amd64 |
-| rsync | 3.2.7-1ubuntu1.5 | amd64 |
-| rsyslog | 8.2312.0-3ubuntu9.4 | amd64 |
+| rsync | 3.2.8-0ubuntu0.24.04.1 | amd64 |
+| rsyslog | 8.2312.0-3ubuntu9.6 | amd64 |
 | rtkit | 0.13-5build1 | amd64 |
 | run-one | 1.17-0ubuntu2 | all |
 | rygel | 0.42.5-1ubuntu3 | amd64 |
-| samba-libs:amd64 | 2:4.19.5+dfsg-4ubuntu9.8 | amd64 |
+| samba-libs:amd64 | 2:4.19.5+dfsg-4ubuntu9.9 | amd64 |
 | sane-airscan | 0.99.29-0ubuntu4 | amd64 |
 | sane-utils | 1.2.1-7build4 | amd64 |
 | sbsigntool | 0.9.4-3.1ubuntu7 | amd64 |
@@ -1947,13 +1948,13 @@
 | sysstat | 12.6.1-2 | amd64 |
 | system-config-printer-common | 1.5.18-1ubuntu9 | all |
 | system-config-printer-udev | 1.5.18-1ubuntu9 | amd64 |
-| systemd | 255.4-1ubuntu8.18 | amd64 |
-| systemd-container | 255.4-1ubuntu8.18 | amd64 |
-| systemd-dev | 255.4-1ubuntu8.18 | all |
+| systemd | 255.4-1ubuntu8.19 | amd64 |
+| systemd-container | 255.4-1ubuntu8.19 | amd64 |
+| systemd-dev | 255.4-1ubuntu8.19 | all |
 | systemd-hwe-hwdb | 255.1.7 | all |
-| systemd-oomd | 255.4-1ubuntu8.18 | amd64 |
-| systemd-resolved | 255.4-1ubuntu8.18 | amd64 |
-| systemd-sysv | 255.4-1ubuntu8.18 | amd64 |
+| systemd-oomd | 255.4-1ubuntu8.19 | amd64 |
+| systemd-resolved | 255.4-1ubuntu8.19 | amd64 |
+| systemd-sysv | 255.4-1ubuntu8.19 | amd64 |
 | sysvinit-utils | 3.08-6ubuntu3 | amd64 |
 | tar | 1.35+dfsg-3ubuntu0.4 | amd64 |
 | tcl | 8.6.14build1 | amd64 |
@@ -1978,8 +1979,8 @@
 | transmission-common | 4.0.5-1ubuntu0.1 | amd64 |
 | transmission-gtk | 4.0.5-1ubuntu0.1 | amd64 |
 | ttf-mscorefonts-installer | 3.8.1ubuntu1 | all |
-| tzdata | 2026e-0ubuntu0.24.04.1 | all |
-| tzdata-legacy | 2026e-0ubuntu0.24.04.1 | all |
+| tzdata | 2026f-0ubuntu0.24.04.1 | all |
+| tzdata-legacy | 2026f-0ubuntu0.24.04.1 | all |
 | ubuntu-advantage-desktop-daemon | 1.11ubuntu0.1 | amd64 |
 | ubuntu-desktop | 1.539.2 | amd64 |
 | ubuntu-desktop-minimal | 1.539.2 | amd64 |
@@ -2004,7 +2005,7 @@
 | ubuntu-wallpapers | 24.04.2 | all |
 | ubuntu-wallpapers-noble | 24.04.2 | all |
 | ucf | 3.0043+nmu1 | all |
-| udev | 255.4-1ubuntu8.18 | amd64 |
+| udev | 255.4-1ubuntu8.19 | amd64 |
 | udisks2 | 2.10.1-6ubuntu1.5 | amd64 |
 | ufw | 0.36.2-6 | all |
 | uidmap | 1:4.13+dfsg1-4ubuntu3.2 | amd64 |
@@ -2026,8 +2027,8 @@
 | usb.ids | 2024.03.18-1 | all |
 | usbmuxd | 1.1.1-5~exp3ubuntu2.1 | amd64 |
 | usbutils | 1:017-3build1 | amd64 |
-| util-linux | 2.39.3-9ubuntu6.6 | amd64 |
-| uuid-runtime | 2.39.3-9ubuntu6.6 | amd64 |
+| util-linux | 2.39.3-9ubuntu6.7 | amd64 |
+| uuid-runtime | 2.39.3-9ubuntu6.7 | amd64 |
 | vim | 2:9.1.0016-1ubuntu7.20 | amd64 |
 | vim-common | 2:9.1.0016-1ubuntu7.20 | all |
 | vim-runtime | 2:9.1.0016-1ubuntu7.20 | all |
@@ -2106,7 +2107,7 @@
 | zenity | 4.0.1-1build3 | amd64 |
 | zenity-common | 4.0.1-1build3 | all |
 | zerofree | 1.1.1-1build5 | amd64 |
-| zip | 3.0-13ubuntu0.2 | amd64 |
+| zip | 3.0-13ubuntu0.3 | amd64 |
 | zlib1g-dev:amd64 | 1:1.3.dfsg-3.1ubuntu2.3 | amd64 |
 | zlib1g:amd64 | 1:1.3.dfsg-3.1ubuntu2.3 | amd64 |
-| zstd | 1.5.5+dfsg2-2build1.1 | amd64 |
+| zstd | 1.5.5+dfsg2-2ubuntu0.1 | amd64 |
