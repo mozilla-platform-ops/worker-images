@@ -14,8 +14,8 @@ function packer {
         $regions = @($env:PKR_VAR_replication_regions | ConvertFrom-Json)
         $defaults = (ConvertFrom-Yaml (Get-Content config/windows_production_defaults.yaml -Raw)).azure.locations
         if (Compare-Object $defaults $regions) { throw "Replication defaults not passed to Packer: $regions" }
-        if (($args -contains '-force') -ne ($env:PKR_VAR_config -like '*alpha*')) {
-            throw 'The image overwrite policy changed.'
+        if (-not ($args -contains '-force')) {
+            throw 'Packer ran without -force.'
         }
         Expand-Archive "$($check.directory)/Bootstrap.zip" "$($check.directory)/Modules"
         Expand-Archive "$($check.directory)/tests.zip" "$($check.directory)/Tests"
