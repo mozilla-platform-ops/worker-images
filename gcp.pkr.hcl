@@ -315,7 +315,6 @@ build {
   provisioner "shell" {
     execute_command     = "sudo -S sh -c '{{ .Vars }} {{ .Path }}'"
     expect_disconnect   = true
-    pause_before        = "30s"
     pause_after         = "90s"
     start_retry_timeout = "30m"
     scripts = [
@@ -341,7 +340,6 @@ build {
     ]
     execute_command     = "sudo -S sh -c '{{ .Vars }} {{ .Path }}'"
     expect_disconnect   = true
-    pause_before        = "30s"
     pause_after         = "90s"
     start_retry_timeout = "30m"
     scripts = [
@@ -355,7 +353,6 @@ build {
       "googlecompute.trusted-gw-fxci-gcp-l3-2404-arm64-headless-alpha"
     ]
     execute_command = "sudo -S bash -c '{{ .Vars }} {{ .Path }}'"
-    pause_before    = "90s"
     environment_vars = [
       "cotkey=${local.cotkey}",
       "use_keyvault=${var.use_keyvault}"
@@ -371,7 +368,6 @@ build {
   ## Run all tests
   provisioner "shell" {
     execute_command = "sudo -S bash -c '{{ .Vars }} {{ .Path }}'"
-    pause_before    = "90s"
     environment_vars = [
       "CLOUD=google",
       "TC_ARCH=${var.tc_arch}",
