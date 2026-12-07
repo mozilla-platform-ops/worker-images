@@ -2,9 +2,9 @@
 
 - Production image name: `gw-fxci-gcp-l3-2404-arm64-headless-googlecompute-2026-12-07`
 - Alpha source image name: `gw-fxci-gcp-l3-2404-arm64-headless-googlecompute-alpha`
-- Promotion timestamp: `2026-12-07T17:30:54Z`
+- Promotion timestamp: `2026-12-07T20:34:39Z`
 - Promotion copied the alpha image without rebuilding the filesystem.
-- SHA-256 of the unmodified alpha SBOM: `f7fd606c25990b1bb982cd262dac4ef21b79b9bc9647b9cc9ec12bb92e60acd7`
+- SHA-256 of the unmodified alpha SBOM: `ccc2ad2c1559f2e934fa90065ce00da704ea1a170f92333935d2f08db7c8aee9`
 
 ---
 # Linux worker image SBOM
@@ -38,8 +38,8 @@
 
 | Type | Cache | Source |
 | --- | --- | --- |
-| Gecko Git | gecko-level-3-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@8db5fdd81c8c98c62877e9397d462ae25579e0e2 |
-| Gecko Git | gecko-level-3-checkouts-git-shallow-v1 | mozilla-firefox/firefox@8db5fdd81c8c98c62877e9397d462ae25579e0e2 |
+| Gecko Git | gecko-level-3-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@b896c409ae646daa5a4a2eedf5bc3023ac717af1 |
+| Gecko Git | gecko-level-3-checkouts-git-shallow-v1 | mozilla-firefox/firefox@b896c409ae646daa5a4a2eedf5bc3023ac717af1 |
 
 ## Python packages
 

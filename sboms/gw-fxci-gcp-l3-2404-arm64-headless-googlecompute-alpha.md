@@ -29,8 +29,8 @@
 
 | Type | Cache | Source |
 | --- | --- | --- |
-| Gecko Git | gecko-level-3-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@8db5fdd81c8c98c62877e9397d462ae25579e0e2 |
-| Gecko Git | gecko-level-3-checkouts-git-shallow-v1 | mozilla-firefox/firefox@8db5fdd81c8c98c62877e9397d462ae25579e0e2 |
+| Gecko Git | gecko-level-3-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@b896c409ae646daa5a4a2eedf5bc3023ac717af1 |
+| Gecko Git | gecko-level-3-checkouts-git-shallow-v1 | mozilla-firefox/firefox@b896c409ae646daa5a4a2eedf5bc3023ac717af1 |
 
 ## Python packages
 
