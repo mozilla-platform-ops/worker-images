@@ -104,13 +104,13 @@ pools:
     openvox_version: "8.19.2"
     git_version: "2.50.0"
     # Keep this branch: PXE loads this pool config from the dev ref.
-    dev: "relops/ronin-puppet-pr-1539-alpha-pxe"
+    dev: "relops-2699-alpha-gw-pxe"
     Description: "NUC12 Hardware Performance Staging/Testing Pool"
     image: "win11-24h2-hw-20260908-172915"
     src_Organisation: "mozilla-platform-ops"
     src_Repository: "ronin_puppet"
-    src_Branch: "perf/windows-facts"
-    hash: "10a9df9fba4b238a007f8755580cd1a6bc61d198"
+    src_Branch: "relops-2699-alpha-gw-artifact"
+    hash: "2975e79f"
     secret_date: "02-06-2026"
     domain_suffix: "wintest2.releng.mdc1.mozilla.com"
     nodes:
