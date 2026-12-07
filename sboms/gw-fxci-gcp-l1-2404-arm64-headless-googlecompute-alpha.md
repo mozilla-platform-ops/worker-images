@@ -3,7 +3,7 @@
 ## Build provenance
 
 - Image name: gw-fxci-gcp-l1-2404-arm64-headless-googlecompute-alpha
-- Taskcluster version: 116.0.0
+- Taskcluster version: 118.0.0
 - Taskcluster ref: unknown
 - Architecture: ARM64
 - Source image family: ubuntu-2404-lts-arm64
@@ -13,24 +13,25 @@
 ## Operating system
 
 - OS: Ubuntu 24.04.5 LTS (Noble Numbat)
-- Kernel: Linux 7.0.0-1017-gcp aarch64 GNU/Linux
+- Kernel: Linux 7.0.0-1021-gcp aarch64 GNU/Linux
 - Machine architecture: aarch64
 
 ## Taskcluster tools
 
 | Name | Version |
 | --- | --- |
-| generic-worker | generic-worker (multiuser engine) 116.0.0 [ revision: https://github.com/taskcluster/taskcluster/commits/6eefed4737bf5d80472213277a9b1f42e972b9b9 ] |
-| start-worker | start-worker 116.0.0 |
-| livelog | livelog 116.0.0 |
-| taskcluster-proxy | Taskcluster proxy 116.0.0 (git revision 6eefed4737bf5d80472213277a9b1f42e972b9b9) |
+| generic-worker | generic-worker (multiuser engine) 118.0.0 [ revision: https://github.com/taskcluster/taskcluster/commits/dabda29f7bf4ce5482f3176a371b571373abcb9a ] |
+| start-worker | start-worker 118.0.0 |
+| livelog | livelog 118.0.0 |
+| taskcluster-proxy | Taskcluster proxy 118.0.0 (git revision dabda29f7bf4ce5482f3176a371b571373abcb9a) |
 
 ## Preloaded caches
 
 | Type | Cache | Source |
 | --- | --- | --- |
-| Gecko Git | gecko-level-1-checkouts-git-shallow-v3-cadd81afc99c4c16b89e | mozilla-firefox/firefox@775bcb4819101a5113e1cb0b47b8f04b79645ffb |
-| Gecko Git | gecko-level-3-checkouts-git-shallow-v3-cadd81afc99c4c16b89e | mozilla-firefox/firefox@775bcb4819101a5113e1cb0b47b8f04b79645ffb |
+| Gecko Git | gecko-level-1-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@8db5fdd81c8c98c62877e9397d462ae25579e0e2 |
+| Gecko Git | gecko-level-3-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@8db5fdd81c8c98c62877e9397d462ae25579e0e2 |
+| Gecko Git | gecko-level-1-checkouts-git-shallow-v1 | mozilla-firefox/firefox@8db5fdd81c8c98c62877e9397d462ae25579e0e2 |
 
 ## Python packages
 
@@ -139,20 +140,20 @@
 | bind9-dnsutils | 1:9.18.39-0ubuntu0.24.04.9 | arm64 |
 | bind9-host | 1:9.18.39-0ubuntu0.24.04.9 | arm64 |
 | bind9-libs:arm64 | 1:9.18.39-0ubuntu0.24.04.9 | arm64 |
-| binutils | 2.42-4ubuntu2.10 | arm64 |
-| binutils-aarch64-linux-gnu | 2.42-4ubuntu2.10 | arm64 |
-| binutils-common:arm64 | 2.42-4ubuntu2.10 | arm64 |
+| binutils | 2.42-4ubuntu2.11 | arm64 |
+| binutils-aarch64-linux-gnu | 2.42-4ubuntu2.11 | arm64 |
+| binutils-common:arm64 | 2.42-4ubuntu2.11 | arm64 |
 | bpfcc-tools | 0.29.1+ds-1ubuntu7 | all |
 | bpftrace | 0.20.2-1ubuntu4.3 | arm64 |
-| bsdextrautils | 2.39.3-9ubuntu6.6 | arm64 |
-| bsdutils | 1:2.39.3-9ubuntu6.6 | arm64 |
+| bsdextrautils | 2.39.3-9ubuntu6.7 | arm64 |
+| bsdutils | 1:2.39.3-9ubuntu6.7 | arm64 |
 | btrfs-progs | 6.6.3-1.1build2 | arm64 |
 | build-essential | 12.10ubuntu1 | arm64 |
 | busybox-initramfs | 1:1.36.1-6ubuntu3.1 | arm64 |
 | busybox-static | 1:1.36.1-6ubuntu3.1 | arm64 |
 | byobu | 6.11-0ubuntu1.1 | all |
 | bzip2 | 1.0.8-5.1ubuntu0.1 | arm64 |
-| ca-certificates | 20260816ubuntu0.24.04.2 | all |
+| ca-certificates | 20261130ubuntu0.24.04.1 | all |
 | chrony | 4.5-1ubuntu4.2 | arm64 |
 | cloud-guest-utils | 0.33-1 | all |
 | cloud-init | 26.2-0ubuntu1~24.04.2 | all |
@@ -194,11 +195,11 @@
 | dmeventd | 2:1.02.185-3ubuntu3.2 | arm64 |
 | dmidecode | 3.5-3ubuntu0.2 | arm64 |
 | dmsetup | 2:1.02.185-3ubuntu3.2 | arm64 |
-| docker-buildx-plugin | 0.39.0-1~ubuntu.24.04~noble | arm64 |
+| docker-buildx-plugin | 0.39.1-1~ubuntu.24.04~noble | arm64 |
 | docker-ce | 5:29.5.3-1~ubuntu.24.04~noble | arm64 |
 | docker-ce-cli | 5:29.5.3-1~ubuntu.24.04~noble | arm64 |
-| docker-ce-rootless-extras | 5:29.10.0-1~ubuntu.24.04~noble | arm64 |
-| docker-compose-plugin | 5.8.0-1~ubuntu.24.04~noble | arm64 |
+| docker-ce-rootless-extras | 5:29.10.1-1~ubuntu.24.04~noble | arm64 |
+| docker-compose-plugin | 5.8.1-1~ubuntu.24.04~noble | arm64 |
 | dosfstools | 4.2-1.1build1 | arm64 |
 | dpkg | 1.22.6ubuntu6.6 | arm64 |
 | dpkg-dev | 1.22.6ubuntu6.6 | all |
@@ -208,11 +209,11 @@
 | eatmydata | 131-1ubuntu1 | all |
 | ed | 1.20.1-1 | arm64 |
 | efibootmgr | 18-1build2 | arm64 |
-| eject | 2.39.3-9ubuntu6.6 | arm64 |
+| eject | 2.39.3-9ubuntu6.7 | arm64 |
 | emacsen-common | 3.0.5 | all |
 | ethtool | 1:6.7-1build1 | arm64 |
 | fakeroot | 1.33-1 | arm64 |
-| fdisk | 2.39.3-9ubuntu6.6 | arm64 |
+| fdisk | 2.39.3-9ubuntu6.7 | arm64 |
 | file | 1:5.45-3build1 | arm64 |
 | finalrd | 9build1 | all |
 | findutils | 4.9.0-5build1 | arm64 |
@@ -240,15 +241,15 @@
 | gir1.2-girepository-2.0:arm64 | 1.80.1-1 | arm64 |
 | gir1.2-glib-2.0:arm64 | 2.80.0-6ubuntu3.10 | arm64 |
 | gir1.2-packagekitglib-1.0 | 1.2.8-2ubuntu1.5 | arm64 |
-| git | 1:2.43.0-1ubuntu7.4 | arm64 |
-| git-man | 1:2.43.0-1ubuntu7.4 | all |
+| git | 1:2.43.0-1ubuntu7.5 | arm64 |
+| git-man | 1:2.43.0-1ubuntu7.5 | all |
 | gnupg | 2.4.4-2ubuntu17.6 | all |
 | gnupg-agent | 2.4.4-2ubuntu17.6 | all |
 | gnupg-l10n | 2.4.4-2ubuntu17.6 | all |
 | gnupg-utils | 2.4.4-2ubuntu17.6 | arm64 |
-| google-compute-engine | 20260819.00-0ubuntu1~24.04.0 | all |
+| google-compute-engine | 20261025.00-0ubuntu2~24.04.0~ppa1 | all |
 | google-compute-engine-oslogin | 20260814.00-0ubuntu1~24.04.0 | arm64 |
-| google-guest-agent | 20250116.00-0ubuntu1~24.04.4 | arm64 |
+| google-guest-agent | 20260819.00+~20260819.00-0ubuntu2~24.04.0~ppa4 | arm64 |
 | google-osconfig-agent | 20251028.00-0ubuntu2~24.04.0 | arm64 |
 | gpg | 2.4.4-2ubuntu17.6 | arm64 |
 | gpg-agent | 2.4.4-2ubuntu17.6 | arm64 |
@@ -285,14 +286,14 @@
 | iputils-tracepath | 3:20240117-1ubuntu0.1 | arm64 |
 | iso-codes | 4.16.0-1 | all |
 | javascript-common | 11+nmu1 | all |
-| jq | 1.7.1-3ubuntu0.24.04.2 | arm64 |
+| jq | 1.7.1-3ubuntu0.24.04.3 | arm64 |
 | kbd | 2.6.4-2ubuntu2 | arm64 |
 | keyboard-configuration | 1.226ubuntu1.1 | all |
 | keyboxd | 2.4.4-2ubuntu17.6 | arm64 |
 | klibc-utils | 2.0.13-4ubuntu0.2 | arm64 |
 | kmod | 31+20240202-2ubuntu7.2 | arm64 |
 | kpartx | 0.9.4-5ubuntu8.2 | arm64 |
-| krb5-locales | 1.20.1-6ubuntu2.10 | all |
+| krb5-locales | 1.20.1-6ubuntu2.12 | all |
 | landscape-common | 24.02-0ubuntu5.7 | arm64 |
 | less | 590-2ubuntu2.1 | arm64 |
 | libacl1:arm64 | 2.3.2-1build1.1 | arm64 |
@@ -312,10 +313,10 @@
 | libattr1:arm64 | 1:2.5.2-1ubuntu0.1 | arm64 |
 | libaudit-common | 1:3.1.2-2.1ubuntu0.1 | all |
 | libaudit1:arm64 | 1:3.1.2-2.1ubuntu0.1 | arm64 |
-| libbinutils:arm64 | 2.42-4ubuntu2.10 | arm64 |
-| libblkid1:arm64 | 2.39.3-9ubuntu6.6 | arm64 |
-| libboost-iostreams1.83.0:arm64 | 1.83.0-2.1ubuntu3.2 | arm64 |
-| libboost-thread1.83.0:arm64 | 1.83.0-2.1ubuntu3.2 | arm64 |
+| libbinutils:arm64 | 2.42-4ubuntu2.11 | arm64 |
+| libblkid1:arm64 | 2.39.3-9ubuntu6.7 | arm64 |
+| libboost-iostreams1.83.0:arm64 | 1.83.0-2.1ubuntu3.3 | arm64 |
+| libboost-thread1.83.0:arm64 | 1.83.0-2.1ubuntu3.3 | arm64 |
 | libbpf1:arm64 | 1:1.3.0-2build2 | arm64 |
 | libbpfcc:arm64 | 0.29.1+ds-1ubuntu7 | arm64 |
 | libbrotli1:arm64 | 1.1.0-2ubuntu0.1 | arm64 |
@@ -337,16 +338,16 @@
 | libcrypt-dev:arm64 | 1:4.4.36-4build1 | arm64 |
 | libcrypt1:arm64 | 1:4.4.36-4build1 | arm64 |
 | libcryptsetup12:arm64 | 2:2.7.0-1ubuntu4.2 | arm64 |
-| libctf-nobfd0:arm64 | 2.42-4ubuntu2.10 | arm64 |
-| libctf0:arm64 | 2.42-4ubuntu2.10 | arm64 |
+| libctf-nobfd0:arm64 | 2.42-4ubuntu2.11 | arm64 |
+| libctf0:arm64 | 2.42-4ubuntu2.11 | arm64 |
 | libcurl3t64-gnutls:arm64 | 8.5.0-2ubuntu10.16 | arm64 |
 | libcurl4t64:arm64 | 8.5.0-2ubuntu10.16 | arm64 |
 | libdaxctl1:arm64 | 77-2ubuntu2 | arm64 |
 | libdb5.3t64:arm64 | 5.3.28+dfsg2-7 | arm64 |
 | libdbus-1-3:arm64 | 1.14.10-4ubuntu4.1 | arm64 |
 | libdebconfclient0:arm64 | 0.271ubuntu3 | arm64 |
-| libdebuginfod-common | 0.190-1.1ubuntu0.1 | all |
-| libdebuginfod1t64:arm64 | 0.190-1.1ubuntu0.1 | arm64 |
+| libdebuginfod-common | 0.190-1.1ubuntu0.2 | all |
+| libdebuginfod1t64:arm64 | 0.190-1.1ubuntu0.2 | arm64 |
 | libdeflate0:arm64 | 1.19-1build1.1 | arm64 |
 | libdevmapper-event1.02.1:arm64 | 2:1.02.185-3ubuntu3.2 | arm64 |
 | libdevmapper1.02.1:arm64 | 2:1.02.185-3ubuntu3.2 | arm64 |
@@ -354,22 +355,22 @@
 | libdrm-common | 2.4.125-1ubuntu0.1~24.04.2 | all |
 | libdrm2:arm64 | 2.4.125-1ubuntu0.1~24.04.2 | arm64 |
 | libduktape207:arm64 | 2.7.0+tests-0ubuntu3 | arm64 |
-| libdw1t64:arm64 | 0.190-1.1ubuntu0.1 | arm64 |
+| libdw1t64:arm64 | 0.190-1.1ubuntu0.2 | arm64 |
 | libeatmydata1:arm64 | 131-1ubuntu1 | arm64 |
 | libedit2:arm64 | 3.1-20230828-1build1 | arm64 |
 | libefiboot1t64:arm64 | 38-3.1build1 | arm64 |
 | libefivar1t64:arm64 | 38-3.1build1 | arm64 |
-| libelf1t64:arm64 | 0.190-1.1ubuntu0.1 | arm64 |
+| libelf1t64:arm64 | 0.190-1.1ubuntu0.2 | arm64 |
 | liberror-perl | 0.17029-2 | all |
 | libestr0:arm64 | 0.1.11-1build1 | arm64 |
 | libevdev2:arm64 | 1.13.1+dfsg-1build1 | arm64 |
-| libevent-core-2.1-7t64:arm64 | 2.1.12-stable-9ubuntu2.2 | arm64 |
-| libexpat1-dev:arm64 | 2.6.1-2ubuntu0.6 | arm64 |
-| libexpat1:arm64 | 2.6.1-2ubuntu0.6 | arm64 |
+| libevent-core-2.1-7t64:arm64 | 2.1.12-stable-9ubuntu2.3 | arm64 |
+| libexpat1-dev:arm64 | 2.6.1-2ubuntu0.8 | arm64 |
+| libexpat1:arm64 | 2.6.1-2ubuntu0.8 | arm64 |
 | libext2fs2t64:arm64 | 1.47.0-2.4~exp1ubuntu4.1 | arm64 |
 | libfakeroot:arm64 | 1.33-1 | arm64 |
 | libfastjson4:arm64 | 1.2304.0-1build1 | arm64 |
-| libfdisk1:arm64 | 2.39.3-9ubuntu6.6 | arm64 |
+| libfdisk1:arm64 | 2.39.3-9ubuntu6.7 | arm64 |
 | libffi8:arm64 | 3.4.6-1build1 | arm64 |
 | libfido2-1:arm64 | 1.14.0-1build3 | arm64 |
 | libfile-fcntllock-perl | 0.22-4ubuntu5 | arm64 |
@@ -397,18 +398,18 @@
 | libgpg-error-l10n | 1.47-3build2.1 | all |
 | libgpg-error0:arm64 | 1.47-3build2.1 | arm64 |
 | libgpm2:arm64 | 1.20.7-11 | arm64 |
-| libgprofng0:arm64 | 2.42-4ubuntu2.10 | arm64 |
-| libgssapi-krb5-2:arm64 | 1.20.1-6ubuntu2.10 | arm64 |
-| libgstreamer1.0-0:arm64 | 1.24.2-1ubuntu0.1 | arm64 |
-| libheif-plugin-aomdec:arm64 | 1.17.6-1ubuntu4.9 | arm64 |
-| libheif-plugin-aomenc:arm64 | 1.17.6-1ubuntu4.9 | arm64 |
-| libheif1:arm64 | 1.17.6-1ubuntu4.9 | arm64 |
+| libgprofng0:arm64 | 2.42-4ubuntu2.11 | arm64 |
+| libgssapi-krb5-2:arm64 | 1.20.1-6ubuntu2.12 | arm64 |
+| libgstreamer1.0-0:arm64 | 1.24.2-1ubuntu0.2 | arm64 |
+| libheif-plugin-aomdec:arm64 | 1.17.6-1ubuntu4.10 | arm64 |
+| libheif-plugin-aomenc:arm64 | 1.17.6-1ubuntu4.10 | arm64 |
+| libheif1:arm64 | 1.17.6-1ubuntu4.10 | arm64 |
 | libhogweed6t64:arm64 | 3.9.1-2.2build1.1 | arm64 |
 | libhunspell-1.7-0:arm64 | 1.7.2+really1.7.2-10build3 | arm64 |
 | libhunspell-dev:arm64 | 1.7.2+really1.7.2-10build3 | arm64 |
 | libhwasan0:arm64 | 14.2.0-4ubuntu2~24.04.1 | arm64 |
 | libibverbs1:arm64 | 50.0-2ubuntu0.2 | arm64 |
-| libicu74:arm64 | 74.2-1ubuntu3.1 | arm64 |
+| libicu74:arm64 | 74.2-1ubuntu3.3 | arm64 |
 | libidn2-0:arm64 | 2.3.7-2build1.1 | arm64 |
 | libinih1:arm64 | 55-1ubuntu2 | arm64 |
 | libintl-perl | 1.33-1build3 | all |
@@ -422,17 +423,17 @@
 | libjbig0:arm64 | 2.1-6.1ubuntu2 | arm64 |
 | libjpeg-turbo8:arm64 | 2.1.5-2ubuntu2 | arm64 |
 | libjpeg8:arm64 | 8c-2ubuntu11 | arm64 |
-| libjq1:arm64 | 1.7.1-3ubuntu0.24.04.2 | arm64 |
+| libjq1:arm64 | 1.7.1-3ubuntu0.24.04.3 | arm64 |
 | libjs-jquery | 3.6.1+dfsg+~3.5.14-1 | all |
 | libjs-sphinxdoc | 7.2.6-6 | all |
 | libjs-underscore | 1.13.4~dfsg+~1.11.4-3 | all |
 | libjson-c5:arm64 | 0.17-1build1 | arm64 |
-| libk5crypto3:arm64 | 1.20.1-6ubuntu2.10 | arm64 |
+| libk5crypto3:arm64 | 1.20.1-6ubuntu2.12 | arm64 |
 | libkeyutils1:arm64 | 1.6.3-3build1 | arm64 |
 | libklibc:arm64 | 2.0.13-4ubuntu0.2 | arm64 |
 | libkmod2:arm64 | 31+20240202-2ubuntu7.2 | arm64 |
-| libkrb5-3:arm64 | 1.20.1-6ubuntu2.10 | arm64 |
-| libkrb5support0:arm64 | 1.20.1-6ubuntu2.10 | arm64 |
+| libkrb5-3:arm64 | 1.20.1-6ubuntu2.12 | arm64 |
+| libkrb5support0:arm64 | 1.20.1-6ubuntu2.12 | arm64 |
 | libksba8:arm64 | 1.6.6-1build1 | arm64 |
 | libldap-common | 2.6.10+dfsg-0ubuntu0.24.04.1 | all |
 | libldap2:arm64 | 2.6.10+dfsg-0ubuntu0.24.04.1 | arm64 |
@@ -454,7 +455,7 @@
 | libmnl0:arm64 | 1.0.5-2build1 | arm64 |
 | libmodule-find-perl | 0.16-2 | all |
 | libmodule-scandeps-perl | 1.35-1ubuntu0.24.04.1 | all |
-| libmount1:arm64 | 2.39.3-9ubuntu6.6 | arm64 |
+| libmount1:arm64 | 2.39.3-9ubuntu6.7 | arm64 |
 | libmpc3:arm64 | 1.3.1-1build1.1 | arm64 |
 | libmpfr6:arm64 | 4.2.1-1build1.1 | arm64 |
 | libmspack0t64:arm64 | 0.11-1.1ubuntu0.24.04.1 | arm64 |
@@ -467,31 +468,31 @@
 | libnettle8t64:arm64 | 3.9.1-2.2build1.1 | arm64 |
 | libnewt0.52:arm64 | 0.52.24-2ubuntu2 | arm64 |
 | libnfnetlink0:arm64 | 1.0.2-2build1 | arm64 |
-| libnftables1:arm64 | 1.0.9-1ubuntu0.1 | arm64 |
+| libnftables1:arm64 | 1.0.9-1ubuntu0.2 | arm64 |
 | libnftnl11:arm64 | 1.2.6-2build1 | arm64 |
-| libnghttp2-14:arm64 | 1.59.0-1ubuntu0.4 | arm64 |
+| libnghttp2-14:arm64 | 1.59.0-1ubuntu0.5 | arm64 |
 | libnl-3-200:arm64 | 3.7.0-0.3build1.1 | arm64 |
 | libnl-genl-3-200:arm64 | 3.7.0-0.3build1.1 | arm64 |
 | libnl-route-3-200:arm64 | 3.7.0-0.3build1.1 | arm64 |
 | libnpth0t64:arm64 | 1.6-3.1build1 | arm64 |
-| libnss-systemd:arm64 | 255.4-1ubuntu8.18 | arm64 |
+| libnss-systemd:arm64 | 255.4-1ubuntu8.19 | arm64 |
 | libntfs-3g89t64:arm64 | 1:2022.10.3-1.2ubuntu3.2 | arm64 |
 | libnuma1:arm64 | 2.0.18-1ubuntu0.24.04.1 | arm64 |
 | libnvidia-container-tools | 1.20.2-1 | arm64 |
 | libnvidia-container1:arm64 | 1.20.2-1 | arm64 |
 | libnvme1t64 | 1.8-3ubuntu1 | arm64 |
 | libonig5:arm64 | 6.9.9-1build1 | arm64 |
-| libopeniscsiusr | 2.1.9-3ubuntu5.5 | arm64 |
+| libopeniscsiusr | 2.1.9-3ubuntu5.6 | arm64 |
 | libp11-kit0:arm64 | 0.25.3-4ubuntu2.2 | arm64 |
 | libpackagekit-glib2-18:arm64 | 1.2.8-2ubuntu1.5 | arm64 |
 | libpam-cap:arm64 | 1:2.66-5ubuntu2.4 | arm64 |
 | libpam-modules-bin | 1.5.3-5ubuntu5.7 | arm64 |
 | libpam-modules:arm64 | 1.5.3-5ubuntu5.7 | arm64 |
 | libpam-runtime | 1.5.3-5ubuntu5.7 | all |
-| libpam-systemd:arm64 | 255.4-1ubuntu8.18 | arm64 |
+| libpam-systemd:arm64 | 255.4-1ubuntu8.19 | arm64 |
 | libpam0g:arm64 | 1.5.3-5ubuntu5.7 | arm64 |
-| libparted2t64:arm64 | 3.6-4build1 | arm64 |
-| libpcap0.8t64:arm64 | 1.10.4-4.1ubuntu3.1 | arm64 |
+| libparted2t64:arm64 | 3.6-4ubuntu0.1 | arm64 |
+| libpcap0.8t64:arm64 | 1.10.4-4.1ubuntu3.2 | arm64 |
 | libpci3:arm64 | 1:3.10.0-2build1 | arm64 |
 | libpcre2-8-0:arm64 | 10.42-4ubuntu2.2 | arm64 |
 | libperl5.38t64:arm64 | 5.38.2-3.2ubuntu0.7 | arm64 |
@@ -508,19 +509,19 @@
 | libpsl5t64:arm64 | 0.21.2-1.1build1 | arm64 |
 | libpython3-dev:arm64 | 3.12.3-0ubuntu2.1 | arm64 |
 | libpython3-stdlib:arm64 | 3.12.3-0ubuntu2.1 | arm64 |
-| libpython3.12-dev:arm64 | 3.12.3-1ubuntu0.17 | arm64 |
-| libpython3.12-minimal:arm64 | 3.12.3-1ubuntu0.17 | arm64 |
-| libpython3.12-stdlib:arm64 | 3.12.3-1ubuntu0.17 | arm64 |
-| libpython3.12t64:arm64 | 3.12.3-1ubuntu0.17 | arm64 |
+| libpython3.12-dev:arm64 | 3.12.3-1ubuntu0.18 | arm64 |
+| libpython3.12-minimal:arm64 | 3.12.3-1ubuntu0.18 | arm64 |
+| libpython3.12-stdlib:arm64 | 3.12.3-1ubuntu0.18 | arm64 |
+| libpython3.12t64:arm64 | 3.12.3-1ubuntu0.18 | arm64 |
 | librados2 | 19.2.3-0ubuntu0.24.04.3 | arm64 |
 | librbd1 | 19.2.3-0ubuntu0.24.04.3 | arm64 |
 | librdmacm1t64:arm64 | 50.0-2ubuntu0.2 | arm64 |
 | libreadline8t64:arm64 | 8.2-4build1 | arm64 |
 | libreiserfscore0t64 | 1:3.6.27-7.1build1 | arm64 |
 | librtmp1:arm64 | 2.4+20151223.gitfa8646d.1-2build7 | arm64 |
-| libsasl2-2:arm64 | 2.1.28+dfsg1-5ubuntu3.1 | arm64 |
-| libsasl2-modules-db:arm64 | 2.1.28+dfsg1-5ubuntu3.1 | arm64 |
-| libsasl2-modules:arm64 | 2.1.28+dfsg1-5ubuntu3.1 | arm64 |
+| libsasl2-2:arm64 | 2.1.28+dfsg1-5ubuntu3.2 | arm64 |
+| libsasl2-modules-db:arm64 | 2.1.28+dfsg1-5ubuntu3.2 | arm64 |
+| libsasl2-modules:arm64 | 2.1.28+dfsg1-5ubuntu3.2 | arm64 |
 | libseccomp2:arm64 | 2.5.5-1ubuntu3.1 | arm64 |
 | libselinux1:arm64 | 3.5-2ubuntu2.1 | arm64 |
 | libsemanage-common | 3.5-1build5 | all |
@@ -528,29 +529,29 @@
 | libsensors-config | 1:3.6.0-9build1 | all |
 | libsensors5:arm64 | 1:3.6.0-9build1 | arm64 |
 | libsepol2:arm64 | 3.5-2build1 | arm64 |
-| libsframe1:arm64 | 2.42-4ubuntu2.10 | arm64 |
+| libsframe1:arm64 | 2.42-4ubuntu2.11 | arm64 |
 | libsgutils2-1.46-2:arm64 | 1.46-3ubuntu4.1 | arm64 |
 | libsharpyuv0:arm64 | 1.3.2-0.4build3 | arm64 |
 | libsigsegv2:arm64 | 2.14-1ubuntu2 | arm64 |
-| libslang2:arm64 | 2.3.3-3build2 | arm64 |
-| libsmartcols1:arm64 | 2.39.3-9ubuntu6.6 | arm64 |
+| libslang2:arm64 | 2.3.3-3ubuntu0.1 | arm64 |
+| libsmartcols1:arm64 | 2.39.3-9ubuntu6.7 | arm64 |
 | libsodium23:arm64 | 1.0.18-1ubuntu0.24.04.1 | arm64 |
 | libsort-naturally-perl | 1.03-4 | all |
-| libsqlite3-0:arm64 | 3.45.1-1ubuntu2.9 | arm64 |
+| libsqlite3-0:arm64 | 3.45.1-1ubuntu2.12 | arm64 |
 | libss2:arm64 | 1.47.0-2.4~exp1ubuntu4.1 | arm64 |
-| libssh-4:arm64 | 0.10.6-2ubuntu0.5 | arm64 |
-| libssl3t64:arm64 | 3.0.13-0ubuntu3.16 | arm64 |
+| libssh-4:arm64 | 0.10.6-2ubuntu0.6 | arm64 |
+| libssl3t64:arm64 | 3.0.13-0ubuntu3.18 | arm64 |
 | libstdc++-13-dev:arm64 | 13.3.0-6ubuntu2~24.04.1 | arm64 |
 | libstdc++6:arm64 | 14.2.0-4ubuntu2~24.04.1 | arm64 |
 | libstemmer0d:arm64 | 2.2.0-4build1 | arm64 |
-| libsystemd-shared:arm64 | 255.4-1ubuntu8.18 | arm64 |
-| libsystemd0:arm64 | 255.4-1ubuntu8.18 | arm64 |
+| libsystemd-shared:arm64 | 255.4-1ubuntu8.19 | arm64 |
+| libsystemd0:arm64 | 255.4-1ubuntu8.19 | arm64 |
 | libtasn1-6:arm64 | 4.19.0-3ubuntu0.24.04.2 | arm64 |
 | libterm-readkey-perl | 2.38-2build4 | arm64 |
 | libtext-charwidth-perl:arm64 | 0.04-11build3 | arm64 |
 | libtext-iconv-perl:arm64 | 1.7-8build3 | arm64 |
 | libtext-wrapi18n-perl | 0.06-10 | all |
-| libtiff6:arm64 | 4.5.1+git230720-4ubuntu2.5 | arm64 |
+| libtiff6:arm64 | 4.5.1+git230720-4ubuntu2.7 | arm64 |
 | libtinfo6:arm64 | 6.4+20240113-1ubuntu2.2 | arm64 |
 | libtirpc-common | 1.3.4+ds-1.1build1 | all |
 | libtirpc3t64:arm64 | 1.3.4+ds-1.1build1 | arm64 |
@@ -560,13 +561,13 @@
 | libtsan2:arm64 | 14.2.0-4ubuntu2~24.04.1 | arm64 |
 | libubsan1:arm64 | 14.2.0-4ubuntu2~24.04.1 | arm64 |
 | libuchardet0:arm64 | 0.0.8-1build1 | arm64 |
-| libudev1:arm64 | 255.4-1ubuntu8.18 | arm64 |
+| libudev1:arm64 | 255.4-1ubuntu8.19 | arm64 |
 | libunistring5:arm64 | 1.1-2build1.1 | arm64 |
 | libunwind8:arm64 | 1.6.2-3build1.1 | arm64 |
 | liburcu8t64:arm64 | 0.14.0-3.1build1 | arm64 |
 | libusb-1.0-0:arm64 | 2:1.0.27-1 | arm64 |
 | libutempter0:arm64 | 1.2.1-3build1 | arm64 |
-| libuuid1:arm64 | 2.39.3-9ubuntu6.6 | arm64 |
+| libuuid1:arm64 | 2.39.3-9ubuntu6.7 | arm64 |
 | libuv1t64:arm64 | 1.48.0-1.1build1 | arm64 |
 | libwebp7:arm64 | 1.3.2-0.4build3 | arm64 |
 | libwrap0:arm64 | 7.6.q-33 | arm64 |
@@ -587,22 +588,22 @@
 | libxtables12:arm64 | 1.8.10-3ubuntu2 | arm64 |
 | libxxhash0:arm64 | 0.8.2-2build1 | arm64 |
 | libyaml-0-2:arm64 | 0.2.5-1build1 | arm64 |
-| libzstd1:arm64 | 1.5.5+dfsg2-2build1.1 | arm64 |
+| libzstd1:arm64 | 1.5.5+dfsg2-2ubuntu0.1 | arm64 |
 | linux-base | 4.5ubuntu9+24.04.2 | all |
-| linux-gcp | 7.0.0-1017.19~24.04.1 | arm64 |
-| linux-gcp-7.0-headers-7.0.0-1017 | 7.0.0-1017.19~24.04.1 | arm64 |
-| linux-gcp-7.0-tools-7.0.0-1017 | 7.0.0-1017.19~24.04.1 | arm64 |
-| linux-headers-7.0.0-1017-gcp | 7.0.0-1017.19~24.04.1 | arm64 |
-| linux-headers-gcp | 7.0.0-1017.19~24.04.1 | arm64 |
-| linux-image-7.0.0-1017-gcp | 7.0.0-1017.19~24.04.1 | arm64 |
-| linux-image-gcp | 7.0.0-1017.19~24.04.1 | arm64 |
-| linux-libc-dev:arm64 | 6.8.0-149.149 | arm64 |
+| linux-gcp | 7.0.0-1021.23~24.04.1 | arm64 |
+| linux-gcp-7.0-headers-7.0.0-1021 | 7.0.0-1021.23~24.04.1 | arm64 |
+| linux-gcp-7.0-tools-7.0.0-1021 | 7.0.0-1021.23~24.04.1 | arm64 |
+| linux-headers-7.0.0-1021-gcp | 7.0.0-1021.23~24.04.1 | arm64 |
+| linux-headers-gcp | 7.0.0-1021.23~24.04.1 | arm64 |
+| linux-image-7.0.0-1021-gcp | 7.0.0-1021.23~24.04.1 | arm64 |
+| linux-image-gcp | 7.0.0-1021.23~24.04.1 | arm64 |
+| linux-libc-dev:arm64 | 6.8.0-155.155 | arm64 |
 | linux-modules-6.17.0-1022-gcp | 6.17.0-1022.25 | arm64 |
-| linux-modules-7.0.0-1017-gcp | 7.0.0-1017.19~24.04.1 | arm64 |
+| linux-modules-7.0.0-1021-gcp | 7.0.0-1021.23~24.04.1 | arm64 |
 | linux-modules-extra-6.17.0-1022-gcp | 6.17.0-1022.25 | arm64 |
 | linux-modules-extra-gcp | 6.17.0-1022.25 | arm64 |
-| linux-tools-7.0.0-1017-gcp | 7.0.0-1017.19~24.04.1 | arm64 |
-| linux-tools-common | 6.8.0-149.149 | all |
+| linux-tools-7.0.0-1021-gcp | 7.0.0-1021.23~24.04.1 | arm64 |
+| linux-tools-common | 6.8.0-155.155 | all |
 | locales | 2.39-0ubuntu8.12 | all |
 | login | 1:4.13+dfsg1-4ubuntu3.2 | arm64 |
 | logrotate | 3.21.0-2build1 | arm64 |
@@ -626,37 +627,37 @@
 | mercurial-common | 6.7.2-1ubuntu2.2 | all |
 | mokutil | 0.6.0-2build3 | arm64 |
 | motd-news-config | 13ubuntu10.5 | all |
-| mount | 2.39.3-9ubuntu6.6 | arm64 |
+| mount | 2.39.3-9ubuntu6.7 | arm64 |
 | mtr-tiny | 0.95-1.1ubuntu0.1 | arm64 |
 | multipath-tools | 0.9.4-5ubuntu8.2 | arm64 |
 | nano | 7.2-2ubuntu0.2 | arm64 |
 | ncurses-base | 6.4+20240113-1ubuntu2.2 | all |
 | ncurses-bin | 6.4+20240113-1ubuntu2.2 | arm64 |
 | ncurses-term | 6.4+20240113-1ubuntu2.2 | all |
-| needrestart | 3.6-7ubuntu4.5 | all |
+| needrestart | 3.6-7ubuntu4.6 | all |
 | netbase | 6.4 | all |
 | netcat-openbsd | 1.226-1ubuntu2 | arm64 |
 | netplan-generator | 1.1.2-8ubuntu1~24.04.3 | arm64 |
 | netplan.io | 1.1.2-8ubuntu1~24.04.3 | arm64 |
 | networkd-dispatcher | 2.2.4-1 | all |
-| nftables | 1.0.9-1ubuntu0.1 | arm64 |
+| nftables | 1.0.9-1ubuntu0.2 | arm64 |
 | ntfs-3g | 1:2022.10.3-1.2ubuntu3.2 | arm64 |
 | numactl | 2.0.18-1ubuntu0.24.04.1 | arm64 |
 | nvidia-container-toolkit | 1.20.2-1 | arm64 |
 | nvidia-container-toolkit-base | 1.20.2-1 | arm64 |
 | nvme-cli | 2.8-1ubuntu0.1 | arm64 |
-| open-iscsi | 2.1.9-3ubuntu5.5 | arm64 |
+| open-iscsi | 2.1.9-3ubuntu5.6 | arm64 |
 | open-vm-tools | 2:13.0.10-0ubuntu0.24.04.2 | arm64 |
 | openssh-client | 1:9.6p1-3ubuntu13.20 | arm64 |
 | openssh-server | 1:9.6p1-3ubuntu13.20 | arm64 |
 | openssh-sftp-server | 1:9.6p1-3ubuntu13.20 | arm64 |
-| openssl | 3.0.13-0ubuntu3.16 | arm64 |
+| openssl | 3.0.13-0ubuntu3.18 | arm64 |
 | os-prober | 1.81ubuntu4 | arm64 |
 | overlayroot | 0.49~24.04.1 | all |
 | packagekit | 1.2.8-2ubuntu1.5 | arm64 |
 | packagekit-tools | 1.2.8-2ubuntu1.5 | arm64 |
 | parallel | 20231122+ds-1 | all |
-| parted | 3.6-4build1 | arm64 |
+| parted | 3.6-4ubuntu0.1 | arm64 |
 | passwd | 1:4.13+dfsg1-4ubuntu3.2 | arm64 |
 | pastebinit | 1.6.2-1 | all |
 | patch | 2.7.6-7build3 | arm64 |
@@ -717,7 +718,7 @@
 | python3-json-pointer | 2.0-0ubuntu1 | all |
 | python3-jsonpatch | 1.32-3 | all |
 | python3-jsonschema | 4.10.3-2ubuntu1 | all |
-| python3-jwt | 2.7.0-1ubuntu0.4 | all |
+| python3-jwt | 2.7.0-1ubuntu0.6 | all |
 | python3-launchpadlib | 1.11.0-6 | all |
 | python3-lazr.restfulclient | 0.14.6-1 | all |
 | python3-lazr.uri | 1.0.6-3 | all |
@@ -730,7 +731,7 @@
 | python3-netifaces:arm64 | 0.11.0-2build3 | arm64 |
 | python3-netplan | 1.1.2-8ubuntu1~24.04.3 | arm64 |
 | python3-newt:arm64 | 0.52.24-2ubuntu2 | arm64 |
-| python3-oauthlib | 3.2.2-1 | all |
+| python3-oauthlib | 3.2.2-1ubuntu0.1 | all |
 | python3-openssl | 23.2.0-1ubuntu0.1 | all |
 | python3-packaging | 24.0-1 | all |
 | python3-pexpect | 4.9-2 | all |
@@ -767,14 +768,14 @@
 | python3-zope.interface | 6.1-1build1 | arm64 |
 | python3-zstandard | 0.22.0-1build1 | arm64 |
 | python3-zstd | 1.5.5.1-1build1 | arm64 |
-| python3.12 | 3.12.3-1ubuntu0.17 | arm64 |
-| python3.12-dev | 3.12.3-1ubuntu0.17 | arm64 |
-| python3.12-minimal | 3.12.3-1ubuntu0.17 | arm64 |
-| python3.12-venv | 3.12.3-1ubuntu0.17 | arm64 |
+| python3.12 | 3.12.3-1ubuntu0.18 | arm64 |
+| python3.12-dev | 3.12.3-1ubuntu0.18 | arm64 |
+| python3.12-minimal | 3.12.3-1ubuntu0.18 | arm64 |
+| python3.12-venv | 3.12.3-1ubuntu0.18 | arm64 |
 | readline-common | 8.2-4build1 | all |
 | rpcsvc-proto | 1.4.2-0ubuntu7 | arm64 |
-| rsync | 3.2.7-1ubuntu1.5 | arm64 |
-| rsyslog | 8.2312.0-3ubuntu9.4 | arm64 |
+| rsync | 3.2.8-0ubuntu0.24.04.1 | arm64 |
+| rsyslog | 8.2312.0-3ubuntu9.6 | arm64 |
 | run-one | 1.17-0ubuntu2 | all |
 | sbsigntool | 0.9.4-3.1ubuntu7 | arm64 |
 | screen | 4.9.1-1ubuntu1 | arm64 |
@@ -794,11 +795,11 @@
 | strace | 6.8-0ubuntu2 | arm64 |
 | sudo | 1.9.15p5-3ubuntu5.24.04.4 | arm64 |
 | sysstat | 12.6.1-2 | arm64 |
-| systemd | 255.4-1ubuntu8.18 | arm64 |
-| systemd-dev | 255.4-1ubuntu8.18 | all |
+| systemd | 255.4-1ubuntu8.19 | arm64 |
+| systemd-dev | 255.4-1ubuntu8.19 | all |
 | systemd-hwe-hwdb | 255.1.7 | all |
-| systemd-resolved | 255.4-1ubuntu8.18 | arm64 |
-| systemd-sysv | 255.4-1ubuntu8.18 | arm64 |
+| systemd-resolved | 255.4-1ubuntu8.19 | arm64 |
+| systemd-sysv | 255.4-1ubuntu8.19 | arm64 |
 | sysvinit-utils | 3.08-6ubuntu3 | arm64 |
 | tar | 1.35+dfsg-3ubuntu0.4 | arm64 |
 | tcpdump | 4.99.4-3ubuntu4.24.04.1 | arm64 |
@@ -808,8 +809,8 @@
 | tmux | 3.4-1ubuntu0.2 | arm64 |
 | tnftp | 20230507-2build3 | arm64 |
 | trace-cmd | 3.2-1ubuntu2 | arm64 |
-| tzdata | 2026e-0ubuntu0.24.04.1 | all |
-| tzdata-legacy | 2026e-0ubuntu0.24.04.1 | all |
+| tzdata | 2026f-0ubuntu0.24.04.1 | all |
+| tzdata-legacy | 2026f-0ubuntu0.24.04.1 | all |
 | ubuntu-kernel-accessories | 1.539.2 | arm64 |
 | ubuntu-keyring | 2023.11.28.1 | all |
 | ubuntu-minimal | 1.539.2 | arm64 |
@@ -819,15 +820,15 @@
 | ubuntu-server | 1.539.2 | arm64 |
 | ubuntu-standard | 1.539.2 | arm64 |
 | ucf | 3.0043+nmu1 | all |
-| udev | 255.4-1ubuntu8.18 | arm64 |
+| udev | 255.4-1ubuntu8.19 | arm64 |
 | ufw | 0.36.2-6 | all |
 | unattended-upgrades | 2.9.1+nmu4ubuntu1 | all |
 | update-manager-core | 1:24.04.12 | all |
 | update-notifier-common | 3.192.68.2 | all |
 | usb.ids | 2024.03.18-1 | all |
 | usbutils | 1:017-3build1 | arm64 |
-| util-linux | 2.39.3-9ubuntu6.6 | arm64 |
-| uuid-runtime | 2.39.3-9ubuntu6.6 | arm64 |
+| util-linux | 2.39.3-9ubuntu6.7 | arm64 |
+| uuid-runtime | 2.39.3-9ubuntu6.7 | arm64 |
 | vim | 2:9.1.0016-1ubuntu7.20 | arm64 |
 | vim-common | 2:9.1.0016-1ubuntu7.20 | all |
 | vim-runtime | 2:9.1.0016-1ubuntu7.20 | all |
@@ -845,4 +846,4 @@
 | zerofree | 1.1.1-1build5 | arm64 |
 | zlib1g-dev:arm64 | 1:1.3.dfsg-3.1ubuntu2.3 | arm64 |
 | zlib1g:arm64 | 1:1.3.dfsg-3.1ubuntu2.3 | arm64 |
-| zstd | 1.5.5+dfsg2-2build1.1 | arm64 |
+| zstd | 1.5.5+dfsg2-2ubuntu0.1 | arm64 |
