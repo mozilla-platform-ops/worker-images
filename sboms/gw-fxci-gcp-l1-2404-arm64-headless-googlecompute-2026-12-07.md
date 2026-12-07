@@ -2,9 +2,9 @@
 
 - Production image name: `gw-fxci-gcp-l1-2404-arm64-headless-googlecompute-2026-12-07`
 - Alpha source image name: `gw-fxci-gcp-l1-2404-arm64-headless-googlecompute-alpha`
-- Promotion timestamp: `2026-12-07T17:52:05Z`
+- Promotion timestamp: `2026-12-07T20:48:00Z`
 - Promotion copied the alpha image without rebuilding the filesystem.
-- SHA-256 of the unmodified alpha SBOM: `0c8486cfe55679d856598dc2e7797f82f0f4e8ad49042df3e83d752d0fff3b97`
+- SHA-256 of the unmodified alpha SBOM: `9ffcf80134c93a444aef6806ded5805ac6407ffd50885e0335f6dc3890abba20`
 
 ---
 # Linux worker image SBOM
@@ -38,9 +38,9 @@
 
 | Type | Cache | Source |
 | --- | --- | --- |
-| Gecko Git | gecko-level-1-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@8db5fdd81c8c98c62877e9397d462ae25579e0e2 |
-| Gecko Git | gecko-level-3-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@8db5fdd81c8c98c62877e9397d462ae25579e0e2 |
-| Gecko Git | gecko-level-1-checkouts-git-shallow-v1 | mozilla-firefox/firefox@8db5fdd81c8c98c62877e9397d462ae25579e0e2 |
+| Gecko Git | gecko-level-1-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@b896c409ae646daa5a4a2eedf5bc3023ac717af1 |
+| Gecko Git | gecko-level-3-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@b896c409ae646daa5a4a2eedf5bc3023ac717af1 |
+| Gecko Git | gecko-level-1-checkouts-git-shallow-v1 | mozilla-firefox/firefox@b896c409ae646daa5a4a2eedf5bc3023ac717af1 |
 
 ## Python packages
 
@@ -374,8 +374,8 @@
 | libestr0:arm64 | 0.1.11-1build1 | arm64 |
 | libevdev2:arm64 | 1.13.1+dfsg-1build1 | arm64 |
 | libevent-core-2.1-7t64:arm64 | 2.1.12-stable-9ubuntu2.3 | arm64 |
-| libexpat1-dev:arm64 | 2.6.1-2ubuntu0.8 | arm64 |
-| libexpat1:arm64 | 2.6.1-2ubuntu0.8 | arm64 |
+| libexpat1-dev:arm64 | 2.6.1-2ubuntu0.9 | arm64 |
+| libexpat1:arm64 | 2.6.1-2ubuntu0.9 | arm64 |
 | libext2fs2t64:arm64 | 1.47.0-2.4~exp1ubuntu4.1 | arm64 |
 | libfakeroot:arm64 | 1.33-1 | arm64 |
 | libfastjson4:arm64 | 1.2304.0-1build1 | arm64 |

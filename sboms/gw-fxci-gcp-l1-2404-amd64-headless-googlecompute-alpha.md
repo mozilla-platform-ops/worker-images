@@ -29,11 +29,11 @@
 
 | Type | Cache | Source |
 | --- | --- | --- |
-| Gecko Git | gecko-level-1-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@8db5fdd81c8c98c62877e9397d462ae25579e0e2 |
-| Gecko Git | gecko-level-3-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@8db5fdd81c8c98c62877e9397d462ae25579e0e2 |
-| Gecko Git | gecko-level-1-checkouts-git-shallow-v1 | mozilla-firefox/firefox@8db5fdd81c8c98c62877e9397d462ae25579e0e2 |
-| Docker image | docker-image-lint | [SlKoftBjQNaBN4tq6BbOvA](https://firefox-ci-tc.services.mozilla.com/tasks/SlKoftBjQNaBN4tq6BbOvA) |
+| Gecko Git | gecko-level-1-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@b896c409ae646daa5a4a2eedf5bc3023ac717af1 |
+| Gecko Git | gecko-level-3-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@b896c409ae646daa5a4a2eedf5bc3023ac717af1 |
+| Gecko Git | gecko-level-1-checkouts-git-shallow-v1 | mozilla-firefox/firefox@b896c409ae646daa5a4a2eedf5bc3023ac717af1 |
 | Docker image | docker-image-static-analysis-build | [Jc0dkMb6Q8GvngO_X0BNag](https://firefox-ci-tc.services.mozilla.com/tasks/Jc0dkMb6Q8GvngO_X0BNag) |
+| Docker image | docker-image-lint | [SlKoftBjQNaBN4tq6BbOvA](https://firefox-ci-tc.services.mozilla.com/tasks/SlKoftBjQNaBN4tq6BbOvA) |
 
 ## Python packages
 
@@ -473,7 +473,7 @@
 | libgtk2.0-0t64:amd64 | 2.24.33-4ubuntu1.1 | amd64 |
 | libgtk2.0-bin | 2.24.33-4ubuntu1.1 | amd64 |
 | libgtk2.0-common | 2.24.33-4ubuntu1.1 | all |
-| libharfbuzz0b:amd64 | 8.3.0-2build2 | amd64 |
+| libharfbuzz0b:amd64 | 8.3.0-2ubuntu0.1 | amd64 |
 | libheif-plugin-aomdec:amd64 | 1.17.6-1ubuntu4.10 | amd64 |
 | libheif-plugin-aomenc:amd64 | 1.17.6-1ubuntu4.10 | amd64 |
 | libheif1:amd64 | 1.17.6-1ubuntu4.10 | amd64 |

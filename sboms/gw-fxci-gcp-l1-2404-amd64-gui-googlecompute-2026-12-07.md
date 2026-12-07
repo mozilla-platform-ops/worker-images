@@ -2,9 +2,9 @@
 
 - Production image name: `gw-fxci-gcp-l1-2404-amd64-gui-googlecompute-2026-12-07`
 - Alpha source image name: `gw-fxci-gcp-l1-2404-amd64-gui-googlecompute-alpha`
-- Promotion timestamp: `2026-12-07T18:30:30Z`
+- Promotion timestamp: `2026-12-07T21:38:04Z`
 - Promotion copied the alpha image without rebuilding the filesystem.
-- SHA-256 of the unmodified alpha SBOM: `48f3cd7bab660882d6fd5a4e640dd7b273f933d75748216aba04e3a66e783c05`
+- SHA-256 of the unmodified alpha SBOM: `354cce6bca666cc028bfe958a5fc017e6d5b6346504236cbeb9e1051943de26d`
 
 ---
 # Linux worker image SBOM
@@ -38,9 +38,9 @@
 
 | Type | Cache | Source |
 | --- | --- | --- |
-| Gecko Git | gecko-level-1-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@8db5fdd81c8c98c62877e9397d462ae25579e0e2 |
-| Gecko Git | gecko-level-3-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@8db5fdd81c8c98c62877e9397d462ae25579e0e2 |
-| Gecko Git | gecko-level-1-checkouts-git-shallow-v1 | mozilla-firefox/firefox@8db5fdd81c8c98c62877e9397d462ae25579e0e2 |
+| Gecko Git | gecko-level-1-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@b896c409ae646daa5a4a2eedf5bc3023ac717af1 |
+| Gecko Git | gecko-level-3-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@b896c409ae646daa5a4a2eedf5bc3023ac717af1 |
+| Gecko Git | gecko-level-1-checkouts-git-shallow-v1 | mozilla-firefox/firefox@b896c409ae646daa5a4a2eedf5bc3023ac717af1 |
 | Docker image | docker-image-static-analysis-build | [Jc0dkMb6Q8GvngO_X0BNag](https://firefox-ci-tc.services.mozilla.com/tasks/Jc0dkMb6Q8GvngO_X0BNag) |
 | Docker image | docker-image-lint | [SlKoftBjQNaBN4tq6BbOvA](https://firefox-ci-tc.services.mozilla.com/tasks/SlKoftBjQNaBN4tq6BbOvA) |
 
@@ -397,7 +397,7 @@
 | gir1.2-gudev-1.0:amd64 | 1:238-5ubuntu1 | amd64 |
 | gir1.2-gweather-4.0:amd64 | 4.4.2-1build1 | amd64 |
 | gir1.2-handy-1:amd64 | 1.8.3-1build2 | amd64 |
-| gir1.2-harfbuzz-0.0:amd64 | 8.3.0-2build2 | amd64 |
+| gir1.2-harfbuzz-0.0:amd64 | 8.3.0-2ubuntu0.1 | amd64 |
 | gir1.2-ibus-1.0:amd64 | 1.5.29-2 | amd64 |
 | gir1.2-javascriptcoregtk-4.1:amd64 | 2.52.6-0ubuntu0.24.04.2 | amd64 |
 | gir1.2-javascriptcoregtk-6.0:amd64 | 2.52.6-0ubuntu0.24.04.2 | amd64 |
@@ -950,9 +950,9 @@
 | libgweather-4-common | 4.4.2-1build1 | all |
 | libgxps2t64:amd64 | 0.3.2-4build3 | amd64 |
 | libhandy-1-0:amd64 | 1.8.3-1build2 | amd64 |
-| libharfbuzz-gobject0:amd64 | 8.3.0-2build2 | amd64 |
-| libharfbuzz-icu0:amd64 | 8.3.0-2build2 | amd64 |
-| libharfbuzz0b:amd64 | 8.3.0-2build2 | amd64 |
+| libharfbuzz-gobject0:amd64 | 8.3.0-2ubuntu0.1 | amd64 |
+| libharfbuzz-icu0:amd64 | 8.3.0-2ubuntu0.1 | amd64 |
+| libharfbuzz0b:amd64 | 8.3.0-2ubuntu0.1 | amd64 |
 | libheif-plugin-aomdec:amd64 | 1.17.6-1ubuntu4.10 | amd64 |
 | libheif-plugin-aomenc:amd64 | 1.17.6-1ubuntu4.10 | amd64 |
 | libheif1:amd64 | 1.17.6-1ubuntu4.10 | amd64 |

@@ -29,9 +29,9 @@
 
 | Type | Cache | Source |
 | --- | --- | --- |
-| Gecko Git | gecko-level-1-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@8db5fdd81c8c98c62877e9397d462ae25579e0e2 |
-| Gecko Git | gecko-level-3-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@8db5fdd81c8c98c62877e9397d462ae25579e0e2 |
-| Gecko Git | gecko-level-1-checkouts-git-shallow-v1 | mozilla-firefox/firefox@8db5fdd81c8c98c62877e9397d462ae25579e0e2 |
+| Gecko Git | gecko-level-1-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@b896c409ae646daa5a4a2eedf5bc3023ac717af1 |
+| Gecko Git | gecko-level-3-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@b896c409ae646daa5a4a2eedf5bc3023ac717af1 |
+| Gecko Git | gecko-level-1-checkouts-git-shallow-v1 | mozilla-firefox/firefox@b896c409ae646daa5a4a2eedf5bc3023ac717af1 |
 | Docker image | docker-image-static-analysis-build | [Jc0dkMb6Q8GvngO_X0BNag](https://firefox-ci-tc.services.mozilla.com/tasks/Jc0dkMb6Q8GvngO_X0BNag) |
 | Docker image | docker-image-lint | [SlKoftBjQNaBN4tq6BbOvA](https://firefox-ci-tc.services.mozilla.com/tasks/SlKoftBjQNaBN4tq6BbOvA) |
 
@@ -388,7 +388,7 @@
 | gir1.2-gudev-1.0:amd64 | 1:238-5ubuntu1 | amd64 |
 | gir1.2-gweather-4.0:amd64 | 4.4.2-1build1 | amd64 |
 | gir1.2-handy-1:amd64 | 1.8.3-1build2 | amd64 |
-| gir1.2-harfbuzz-0.0:amd64 | 8.3.0-2build2 | amd64 |
+| gir1.2-harfbuzz-0.0:amd64 | 8.3.0-2ubuntu0.1 | amd64 |
 | gir1.2-ibus-1.0:amd64 | 1.5.29-2 | amd64 |
 | gir1.2-javascriptcoregtk-4.1:amd64 | 2.52.6-0ubuntu0.24.04.2 | amd64 |
 | gir1.2-javascriptcoregtk-6.0:amd64 | 2.52.6-0ubuntu0.24.04.2 | amd64 |
@@ -941,9 +941,9 @@
 | libgweather-4-common | 4.4.2-1build1 | all |
 | libgxps2t64:amd64 | 0.3.2-4build3 | amd64 |
 | libhandy-1-0:amd64 | 1.8.3-1build2 | amd64 |
-| libharfbuzz-gobject0:amd64 | 8.3.0-2build2 | amd64 |
-| libharfbuzz-icu0:amd64 | 8.3.0-2build2 | amd64 |
-| libharfbuzz0b:amd64 | 8.3.0-2build2 | amd64 |
+| libharfbuzz-gobject0:amd64 | 8.3.0-2ubuntu0.1 | amd64 |
+| libharfbuzz-icu0:amd64 | 8.3.0-2ubuntu0.1 | amd64 |
+| libharfbuzz0b:amd64 | 8.3.0-2ubuntu0.1 | amd64 |
 | libheif-plugin-aomdec:amd64 | 1.17.6-1ubuntu4.10 | amd64 |
 | libheif-plugin-aomenc:amd64 | 1.17.6-1ubuntu4.10 | amd64 |
 | libheif1:amd64 | 1.17.6-1ubuntu4.10 | amd64 |

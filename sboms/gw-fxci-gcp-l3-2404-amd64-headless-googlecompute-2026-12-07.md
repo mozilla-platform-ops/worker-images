@@ -2,9 +2,9 @@
 
 - Production image name: `gw-fxci-gcp-l3-2404-amd64-headless-googlecompute-2026-12-07`
 - Alpha source image name: `gw-fxci-gcp-l3-2404-amd64-headless-googlecompute-alpha`
-- Promotion timestamp: `2026-12-07T17:39:34Z`
+- Promotion timestamp: `2026-12-07T20:45:27Z`
 - Promotion copied the alpha image without rebuilding the filesystem.
-- SHA-256 of the unmodified alpha SBOM: `c12f1afa2e97ee60b7446b9dd9e94065bfb762e8af22475c890a45314a949ddf`
+- SHA-256 of the unmodified alpha SBOM: `3734be276b865bd18f69e57948ae1998e0f4d6b8fa5e290819acdfbe88a66be3`
 
 ---
 # Linux worker image SBOM
@@ -38,12 +38,12 @@
 
 | Type | Cache | Source |
 | --- | --- | --- |
-| Gecko Git | gecko-level-3-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@8db5fdd81c8c98c62877e9397d462ae25579e0e2 |
-| Gecko Git | gecko-level-3-checkouts-git-shallow-v1 | mozilla-firefox/firefox@8db5fdd81c8c98c62877e9397d462ae25579e0e2 |
-| Docker image | docker-image-android-components | [TxJdjcu4QfWnxP5e6erg8w](https://firefox-ci-tc.services.mozilla.com/tasks/TxJdjcu4QfWnxP5e6erg8w) |
+| Gecko Git | gecko-level-3-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@b896c409ae646daa5a4a2eedf5bc3023ac717af1 |
+| Gecko Git | gecko-level-3-checkouts-git-shallow-v1 | mozilla-firefox/firefox@b896c409ae646daa5a4a2eedf5bc3023ac717af1 |
 | Docker image | docker-image-deb13-toolchain-build | [IguVvRFkSfKRXcQc7qt0bA](https://firefox-ci-tc.services.mozilla.com/tasks/IguVvRFkSfKRXcQc7qt0bA) |
-| Docker image | docker-image-android-build | [FKr8QhU0RZ-Dnocgtl39Iw](https://firefox-ci-tc.services.mozilla.com/tasks/FKr8QhU0RZ-Dnocgtl39Iw) |
 | Docker image | docker-image-debian13-amd64-build | [UGxMBZv5RcO5HTZ-RlqWLA](https://firefox-ci-tc.services.mozilla.com/tasks/UGxMBZv5RcO5HTZ-RlqWLA) |
+| Docker image | docker-image-android-build | [FKr8QhU0RZ-Dnocgtl39Iw](https://firefox-ci-tc.services.mozilla.com/tasks/FKr8QhU0RZ-Dnocgtl39Iw) |
+| Docker image | docker-image-android-components | [TxJdjcu4QfWnxP5e6erg8w](https://firefox-ci-tc.services.mozilla.com/tasks/TxJdjcu4QfWnxP5e6erg8w) |
 
 ## Python packages
 
