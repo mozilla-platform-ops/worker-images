@@ -4,7 +4,6 @@ azure:
   managed_image_storage_account_type: Standard_LRS
 vm:
   spot: false
-  puppet_version: 8.10.0
   git_version: 2.56.1.2
   openvox_version: 9.3.0
   tags:
