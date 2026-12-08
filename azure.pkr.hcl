@@ -206,21 +206,16 @@ variable "upload_directory" {
   default = ""
 }
 
+# Union of the Firefox CI CPU and GPU pool regions in fxci-config.
 variable "replication_regions" {
   type        = list(string)
   description = "List of Azure regions to replicate the shared image to"
   default = [
-    "canadacentral",
-    "centralindia",
     "centralus",
     "eastus",
     "eastus2",
     "northcentralus",
-    "northeurope",
-    "southindia",
     "southcentralus",
-    "uksouth",
-    "westus",
     "westus2",
     "westus3"
   ]

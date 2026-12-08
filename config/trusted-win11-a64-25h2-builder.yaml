@@ -10,6 +10,7 @@ sharedimage:
 azure:
   managed_image_resource_group_name: "default"
   managed_image_storage_account_type: Premium_LRS
+  locations: "default"
   build_location: westus2
 vm:
   spot: true

@@ -97,6 +97,13 @@ During the build, the Windows Bootstrap module installs prerequisites, clones
 ronin_puppet at the configured branch and commit, applies Puppet, runs the
 config-selected Pester tests, generates release notes, and syspreps the image.
 
+Azure gallery versions replicate by default to the union of the Firefox CI CPU
+and GPU pool regions in `fxci-config`: Central US, East US, East US 2, North
+Central US, South Central US, West US 2, and West US 3. The VM build location
+is separate. Image configs use `azure.locations: "default"` to inherit the
+list in `config/windows_production_defaults.yaml`; set a list to override it.
+Keep Packer's fallback list in `azure.pkr.hcl` in sync when pool regions change.
+
 ## Linux Image Model
 
 Firefox CI Linux images are Ubuntu 24.04 GCP images. Alpha builds create or

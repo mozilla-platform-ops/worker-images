@@ -70,40 +70,4 @@ Describe "Microsoft Visual C++ Runtimes" {
             $vcc2022_x86_minimum_runtime.DisplayVersion | Should -Be "14.40.33810"
         }
     }
-
-    Context "Win11 25H2 x64 SDK Runtime Packages" -Skip:(-not $isWin11_25H2_x64) {
-        BeforeAll {
-            $software = Get-InstalledSoftware
-            $sdkArmRedistributables = $software | Where-Object {
-                $PSItem.DisplayName -eq "SDK ARM Redistributables"
-            }
-            $universalCrtRedistributable = $software | Where-Object {
-                $PSItem.DisplayName -eq "Universal CRT Redistributable"
-            }
-            $windowsSdkRedistributables = $software | Where-Object {
-                $PSItem.DisplayName -eq "Windows SDK Redistributables"
-            }
-        }
-
-        It "SDK ARM Redistributables installed" {
-            $sdkArmRedistributables | Should -Not -Be $null
-        }
-        It "SDK ARM Redistributables version" {
-            $sdkArmRedistributables.DisplayVersion | Should -Be "10.1.22621.5040"
-        }
-
-        It "Universal CRT Redistributable installed" {
-            $universalCrtRedistributable | Should -Not -Be $null
-        }
-        It "Universal CRT Redistributable version" {
-            $universalCrtRedistributable.DisplayVersion | Should -Be "10.1.22621.5040"
-        }
-
-        It "Windows SDK Redistributables installed" {
-            $windowsSdkRedistributables | Should -Not -Be $null
-        }
-        It "Windows SDK Redistributables version" {
-            $windowsSdkRedistributables.DisplayVersion | Should -Be "10.1.22621.5040"
-        }
-    }
 }

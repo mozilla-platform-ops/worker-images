@@ -61,4 +61,4 @@ grep -Fqx '| Docker image | docker-image-a, docker-image-b | [T1](https://firefo
 rm "${test_dir}/preloaded-caches.json"
 PATH="${mock_bin}:${PATH}" SBOM_OUTPUT="${output_path}" OS_RELEASE_PATH="${os_release_path}" \
 PRELOADED_CACHES_PATH="${test_dir}/preloaded-caches.json" bash "${generator}"
-grep -A2 -Fx '## Preloaded caches' "${output_path}" | grep -Fqx 'None'
+grep -A2 -Fx '## Preloaded caches' "${output_path}" | grep -Fx 'None' >/dev/null

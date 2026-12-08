@@ -5,17 +5,27 @@ Describe "Error reporting" {
 
     BeforeAll {
         $DumpPath = "C:\error-dumps"
+        $WerKey = "HKLM:\Software\Microsoft\Windows\Windows Error Reporting"
+        $LocalDumpsKey = "$WerKey\LocalDumps"
+        $FirefoxDumpsKey = "$LocalDumpsKey\firefox.exe"
     }
+
     It "Error dump folder exists" {
         Test-Path $DumpPath | Should -Be $True
     }
-    It "Error dumpfolder registry exists" {
-        Get-ItemPropertyValue "HKLM:\Software\Microsoft\Windows\Windows Error Reporting" -Name "DumpFolder" -ErrorAction SilentlyContinue | Should -Be $DumpPath
+    It "Error localdumps dump count registry exists" {
+        Get-ItemPropertyValue $LocalDumpsKey -Name "DumpCount" -ErrorAction SilentlyContinue | Should -Be 0
     }
-    It "Error localdumps registry exists" {
-        Get-ItemPropertyValue "HKLM:\Software\Microsoft\Windows\Windows Error Reporting" -Name "LocalDumps" -ErrorAction SilentlyContinue | Should -Be 1
+    It "Error firefox dumpfolder registry exists" {
+        Get-ItemPropertyValue $FirefoxDumpsKey -Name "DumpFolder" -ErrorAction SilentlyContinue | Should -Be $DumpPath
+    }
+    It "Error firefox dumpcount registry exists" {
+        Get-ItemPropertyValue $FirefoxDumpsKey -Name "DumpCount" -ErrorAction SilentlyContinue | Should -Be 10
+    }
+    It "Error firefox dumptype registry exists" {
+        Get-ItemPropertyValue $FirefoxDumpsKey -Name "DumpType" -ErrorAction SilentlyContinue | Should -Be 1
     }
     It "Error DontShowUI registry exists" {
-        Get-ItemPropertyValue "HKLM:\Software\Microsoft\Windows\Windows Error Reporting" -Name "DontShowUI" -ErrorAction SilentlyContinue | Should -Be 1
+        Get-ItemPropertyValue $WerKey -Name "DontShowUI" -ErrorAction SilentlyContinue | Should -Be 1
     }
 }
