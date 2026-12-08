@@ -7,7 +7,8 @@ if (-not (Get-Module -ListAvailable Pester | Where-Object Version -eq $version))
 Import-Module Pester -RequiredVersion $version -Force
 
 $config = New-PesterConfiguration
-$config.Run.Path = Join-Path $PSScriptRoot 'WorkerStartup.Tests.ps1'
+$testFiles = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'tests.txt')
+$config.Run.Path = @($testFiles | ForEach-Object { Join-Path $PSScriptRoot $_ })
 $config.Run.PassThru = $true
 $config.Output.Verbosity = 'None'
 $result = Invoke-Pester -Configuration $config

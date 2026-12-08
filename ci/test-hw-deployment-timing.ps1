@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $deployRoot = Join-Path (Split-Path -Parent $PSScriptRoot) 'provisioners/windows/MDC1Windows'
 $writer = Join-Path $deployRoot 'Write-DeploymentTiming.ps1'
-foreach ($script in 'OS-deploy.ps1', 'Get-Bootstrap.ps1', 'bootstrap.ps1', 'Write-DeploymentTiming.ps1', 'Get-DeploymentUtc.ps1', 'Run-Smoke.ps1', 'WorkerStartup.Tests.ps1') {
+foreach ($script in 'OS-deploy.ps1', 'Get-Bootstrap.ps1', 'bootstrap.ps1', 'Write-DeploymentTiming.ps1', 'Get-DeploymentUtc.ps1', 'Run-Smoke.ps1', 'WorkerStartup.Tests.ps1', 'WorkerConfiguration.Tests.ps1') {
     $errors = $null
     [void][System.Management.Automation.Language.Parser]::ParseFile(
         (Join-Path $deployRoot $script), [ref]$null, [ref]$errors)
@@ -88,6 +88,63 @@ foreach ($script in 'OS-deploy.ps1', 'Get-Bootstrap.ps1', 'bootstrap.ps1', 'Writ
     if (($calls -join ',') -ne 'last_run_exit=0,cleanup,pester,bootstrap_stage=complete,sleep=120,bootstrap_end,reboot') {
         throw "An older Ronin pin should keep the reboot path: $calls"
     }
+}
+
+& {
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+        (Join-Path $deployRoot 'bootstrap.ps1'), [ref]$null, [ref]$null)
+    $smoke = $ast.Find({
+        param($node)
+        $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Invoke-DeploymentSmoke'
+    }, $false)
+    . ([scriptblock]::Create($smoke.Extent.Text))
+
+    $worker_pool_id = 'win11-64-24h2-hw'
+    $worker_images_revision = 'a' * 40
+    $hash = 'b' * 40
+    $downloads = [Collections.Generic.List[string]]::new()
+    $pool = @{ name = $worker_pool_id; nodes = @('nuc13-071'); node_options = @{} }
+    $inventory = @{ pools = @($pool); pester_suites = @{ 'smoke-win11-64-24h2-hw' = @('WorkerConfiguration.Tests.ps1') } }
+
+    function Get-ChildItem { [pscustomobject]@{ FullName = 'timeline.jsonl' } }
+    function Get-Content {
+        param($LiteralPath, $TotalCount, $Encoding, [switch]$Raw, $ErrorAction)
+        if ($LiteralPath -eq 'timeline.jsonl') {
+            '{"deployment_id":"fc1de714-25b0-4ff0-b18c-5d6bf4c87a13","node":"nuc13-071"}'
+        }
+        elseif ($LiteralPath -like '*/junit.xml') { '<testsuite/>' }
+    }
+    function ConvertFrom-Yaml { $inventory }
+    function Join-Path($Path, $ChildPath) { "$Path/$ChildPath" }
+    function Protect-PrivilegedDirectory {}
+    function Test-Path { $false }
+    function Write-BootstrapTiming {}
+    function Write-Warning {}
+    function Set-Content {}
+    function Invoke-WebRequest {
+        param($Uri, $OutFile, [switch]$UseBasicParsing, $TimeoutSec, $ErrorAction)
+        $downloads.Add(($Uri -split '/')[-1])
+    }
+    function Start-Process {
+        param($FilePath, $ArgumentList, $WorkingDirectory, [switch]$PassThru, $ErrorAction)
+        $process = [pscustomobject]@{ ExitCode = 0 }
+        $process | Add-Member -MemberType ScriptMethod -Name WaitForExit -Value { $true }
+        $process
+    }
+
+    Invoke-DeploymentSmoke
+    if ($downloads.Count) { throw 'A node without a suite must not run Pester.' }
+
+    $pool.node_options['nuc13-071'] = 'smoke-win11-64-24h2-hw'
+    Invoke-DeploymentSmoke
+    if (($downloads -join ',') -cne 'Run-Smoke.ps1,WorkerConfiguration.Tests.ps1') {
+        throw "Unexpected smoke suite downloads: $downloads"
+    }
+
+    $downloads.Clear()
+    $inventory.pester_suites['smoke-win11-64-24h2-hw'] = @('../Other.Tests.ps1')
+    Invoke-DeploymentSmoke
+    if ($downloads.Count) { throw 'A test path outside the deployment directory must be rejected.' }
 }
 
 $deployAst = [System.Management.Automation.Language.Parser]::ParseFile(

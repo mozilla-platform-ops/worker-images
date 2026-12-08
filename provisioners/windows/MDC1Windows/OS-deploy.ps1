@@ -1003,7 +1003,8 @@ try {
             $pool = (Get-DeploymentPool -Config $YAML -NodeName $shortname -RecoveryPool $RecoveryPool -SkipReason $bootstrapSkipReason).Pool
         }
     }
-    if (-not $bootstrapSkipReason -and $pool.node_options -and $pool.node_options[$shortname] -ceq 'smoke') {
+    $pesterSuite = if ($pool.node_options -and $shortname) { $pool.node_options[$shortname] }
+    if (-not $bootstrapSkipReason -and $pesterSuite -and $YAML.pester_suites -and $YAML.pester_suites[$pesterSuite]) {
         try { $pesterCollectorPAT = (Get-Content -LiteralPath 'Z:\secrets\pester-collector-pat.txt' -Raw -ErrorAction Stop).Trim() }
         catch { Write-Warning 'Smoke report credential is unavailable on the deployment share.' }
     }

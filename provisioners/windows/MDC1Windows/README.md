@@ -70,15 +70,26 @@ and numeric seconds.
 
 ## Post-deployment Pester smoke tests
 
-Add `smoke` under a hostname in its pool's `node_options` map. Keep the hostname
-in the existing `nodes` list so PXE and pool audit tools can find it. This
-works with any Ronin-managed pool in this deployment inventory.
+Set the hostname's value in its pool's `node_options` map to a suite name.
+Keep the hostname in the `nodes` list so PXE and pool audit tools can find it.
+Any Ronin-managed pool in this deployment inventory can use a suite.
 
 ```yaml
     nodes:
       - nuc13-071
     node_options:
-      nuc13-071: smoke
+      nuc13-071: smoke-win11-64-24h2-hw
+```
+
+Define the suite at the bottom of `pools.yml`. Use unique `.Tests.ps1` filenames
+from the MDC1Windows directory. Bootstrap downloads the listed scripts from
+the Worker Images revision pinned by PXE.
+
+```yaml
+pester_suites:
+  smoke-win11-64-24h2-hw:
+    - WorkerStartup.Tests.ps1
+    - WorkerConfiguration.Tests.ps1
 ```
 
 Bootstrap runs the smoke suite after a successful Puppet apply and before

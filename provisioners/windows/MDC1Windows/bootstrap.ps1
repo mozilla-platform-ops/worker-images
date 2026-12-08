@@ -1177,7 +1177,14 @@ function Invoke-DeploymentSmoke {
         $deployment = Get-Content -LiteralPath $timeline.FullName -TotalCount 1 -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
         $inventory = ConvertFrom-Yaml (Get-Content -LiteralPath 'D:\yaml\pools.yaml' -Raw -ErrorAction Stop) -ErrorAction Stop
         $pool = $inventory.pools | Where-Object { $_.name -eq $worker_pool_id -and $_.nodes -contains $deployment.node }
-        if (-not $pool.node_options -or $pool.node_options[$deployment.node] -cne 'smoke') { return }
+        $suite = if ($pool.node_options) { $pool.node_options[$deployment.node] }
+        if (-not $suite) { return }
+        $testFiles = if ($inventory.pester_suites) { ,$inventory.pester_suites[$suite] }
+        if ($testFiles -isnot [System.Collections.IList] -or -not $testFiles.Count -or
+            @($testFiles | Where-Object { $_ -isnot [string] -or $_ -cnotmatch '^[A-Za-z][A-Za-z0-9_-]*\.Tests\.ps1$' }).Count -or
+            @($testFiles | Sort-Object -Unique).Count -ne $testFiles.Count) {
+            throw 'Invalid Pester suite. Use a nonempty list of unique .Tests.ps1 filenames.'
+        }
         if ($deployment.deployment_id -notmatch '^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$' -or -not $worker_images_revision) { throw 'Invalid deployment metadata.' }
 
         $reportDir = Join-Path 'D:\pester-reports' $deployment.deployment_id
@@ -1189,9 +1196,10 @@ function Invoke-DeploymentSmoke {
         $xml = ''
         try {
             $assets = "https://raw.githubusercontent.com/mozilla-platform-ops/worker-images/$worker_images_revision/provisioners/windows/MDC1Windows"
-            foreach ($file in 'Run-Smoke.ps1', 'WorkerStartup.Tests.ps1') {
+            foreach ($file in (@('Run-Smoke.ps1') + @($testFiles))) {
                 Invoke-WebRequest -Uri "$assets/$file" -OutFile (Join-Path $reportDir $file) -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop
             }
+            Set-Content -LiteralPath (Join-Path $reportDir 'tests.txt') -Value $testFiles -Encoding ASCII -ErrorAction Stop
             $process = Start-Process -FilePath "$PSHOME\powershell.exe" -ArgumentList '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File Run-Smoke.ps1' -WorkingDirectory $reportDir -PassThru -ErrorAction Stop
             if (-not $process.WaitForExit(180000)) {
                 Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
