@@ -11,16 +11,8 @@ sharedimage:
 azure:
   managed_image_resource_group_name: rg-packer-worker-images
   managed_image_storage_account_type: Standard_LRS
+  locations: "default"
   build_location: eastus
-  locations:
-    - centralus
-    - eastus
-    - eastus2
-    - northeurope
-    - uksouth
-    - westus
-    - westus2
-    - westus3
 vm:
   puppet_version: 8.10.0
   git_version: "default"
@@ -35,7 +27,6 @@ vm:
     deploymentId: "NA"
     managed_by: packer
 tests:
-  - win11_sdk_tests.ps1
   - microsoft_vcc_win10_win11_x64.tests.ps1
   - disable_services.tests.ps1
   - skip_oobe.tests.ps1

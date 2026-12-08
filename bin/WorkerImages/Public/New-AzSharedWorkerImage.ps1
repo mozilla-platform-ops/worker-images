@@ -152,23 +152,18 @@ function New-AzSharedWorkerImage {
 
     switch -Wildcard ($Key) {
         "*alpha2*" {
-            $PackerForceBuild = $true
             $ENV:PKR_VAR_managed_image_name = ('{0}-{1}-alpha2' -f $ENV:PKR_VAR_worker_pool_id, $ENV:PKR_VAR_image_sku)
         }
         "*alpha*" {
-            $PackerForceBuild = $true
             $ENV:PKR_VAR_managed_image_name = ('{0}-{1}-alpha' -f $ENV:PKR_VAR_worker_pool_id, $ENV:PKR_VAR_image_sku)
         }
         "*beta*" {
-            $PackerForceBuild = $true
             $ENV:PKR_VAR_managed_image_name = ('{0}-{1}-beta' -f $ENV:PKR_VAR_worker_pool_id, $ENV:PKR_VAR_image_sku)
         }
         "*next*" {
-            $PackerForceBuild = $true
             $ENV:PKR_VAR_managed_image_name = ('{0}-{1}-next' -f $ENV:PKR_VAR_worker_pool_id, $ENV:PKR_VAR_image_sku)
         }
         Default {
-            $PackerForceBuild = $false
             $ENV:PKR_VAR_managed_image_name = ('{0}-{1}-{2}' -f `
                 $ENV:PKR_VAR_worker_pool_id, $ENV:PKR_VAR_image_sku, $ENV:PKR_VAR_deployment_id)
         }
@@ -195,11 +190,7 @@ function New-AzSharedWorkerImage {
 
         packer init azure.pkr.hcl
         if ($LASTEXITCODE -ne 0) { throw "packer init failed with exit code $LASTEXITCODE" }
-        if ($PackerForceBuild) {
-            packer build --only azure-arm.sig -force azure.pkr.hcl
-        } else {
-            packer build --only azure-arm.sig azure.pkr.hcl
-        }
+        packer build --only azure-arm.sig -force azure.pkr.hcl
         if ($LASTEXITCODE -ne 0) { throw "packer build failed with exit code $LASTEXITCODE" }
     } finally {
         $env:PKR_VAR_upload_directory = $previousUploadDirectory

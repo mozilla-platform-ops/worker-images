@@ -11,6 +11,7 @@ azure:
   build_location: eastus
   managed_image_resource_group_name: "default"
   managed_image_storage_account_type: "default"
+  locations: "default"
 vm:
   puppet_version: "default"
   git_version: "default"
