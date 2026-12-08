@@ -1206,7 +1206,8 @@ function Invoke-DeploymentSmoke {
                 $status = 'timeout'
             }
             elseif ($process.ExitCode -in 0, 1) {
-                $xml = Get-Content -LiteralPath (Join-Path $reportDir 'junit.xml') -Raw -ErrorAction Stop
+                # Read plain text so Windows PowerShell does not serialize file provider properties.
+                $xml = [IO.File]::ReadAllText((Join-Path $reportDir 'junit.xml'))
                 $status = if ($process.ExitCode -eq 0) { 'passed' } else { 'failed' }
             }
         }

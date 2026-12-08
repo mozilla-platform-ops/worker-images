@@ -103,6 +103,7 @@ foreach ($script in 'OS-deploy.ps1', 'Get-Bootstrap.ps1', 'bootstrap.ps1', 'Writ
     $worker_images_revision = 'a' * 40
     $hash = 'b' * 40
     $downloads = [Collections.Generic.List[string]]::new()
+    $reports = [Collections.Generic.List[string]]::new()
     $pool = @{ name = $worker_pool_id; nodes = @('nuc13-071'); node_options = @{} }
     $inventory = @{ pools = @($pool); pester_suites = @{ 'smoke-win11-64-24h2-hw' = @('WorkerConfiguration.Tests.ps1') } }
 
@@ -112,15 +113,20 @@ foreach ($script in 'OS-deploy.ps1', 'Get-Bootstrap.ps1', 'bootstrap.ps1', 'Writ
         if ($LiteralPath -eq 'timeline.jsonl') {
             '{"deployment_id":"fc1de714-25b0-4ff0-b18c-5d6bf4c87a13","node":"nuc13-071"}'
         }
-        elseif ($LiteralPath -like '*/junit.xml') { '<testsuite/>' }
     }
     function ConvertFrom-Yaml { $inventory }
-    function Join-Path($Path, $ChildPath) { "$Path/$ChildPath" }
+    function Join-Path($Path, $ChildPath) {
+        if ($ChildPath -eq 'junit.xml') { return $junitFile }
+        "$Path/$ChildPath"
+    }
     function Protect-PrivilegedDirectory {}
     function Test-Path { $false }
     function Write-BootstrapTiming {}
     function Write-Warning {}
-    function Set-Content {}
+    function Set-Content {
+        param($LiteralPath, $Value, $Encoding, $ErrorAction)
+        if ($LiteralPath -like '*/result.json') { $reports.Add($Value) }
+    }
     function Invoke-WebRequest {
         param($Uri, $OutFile, [switch]$UseBasicParsing, $TimeoutSec, $ErrorAction)
         $downloads.Add(($Uri -split '/')[-1])
@@ -136,10 +142,20 @@ foreach ($script in 'OS-deploy.ps1', 'Get-Bootstrap.ps1', 'bootstrap.ps1', 'Writ
     if ($downloads.Count) { throw 'A node without a suite must not run Pester.' }
 
     $pool.node_options['nuc13-071'] = 'smoke-win11-64-24h2-hw'
-    Invoke-DeploymentSmoke
-    if (($downloads -join ',') -cne 'Run-Smoke.ps1,WorkerConfiguration.Tests.ps1') {
-        throw "Unexpected smoke suite downloads: $downloads"
+    $junitFile = [IO.Path]::GetTempFileName()
+    try {
+        $junit = '<testsuite><testcase name="fixture"/></testsuite>'
+        [IO.File]::WriteAllText($junitFile, $junit)
+        Invoke-DeploymentSmoke
+        if (($downloads -join ',') -cne 'Run-Smoke.ps1,WorkerConfiguration.Tests.ps1') {
+            throw "Unexpected smoke suite downloads: $downloads"
+        }
+        $result = $reports[0] | ConvertFrom-Json
+        if ($result.status -ne 'passed' -or $result.junit -isnot [string] -or $result.junit -cne $junit) {
+            throw 'The collector must receive plain JUnit text in the JSON report.'
+        }
     }
+    finally { [IO.File]::Delete($junitFile) }
 
     $downloads.Clear()
     $inventory.pester_suites['smoke-win11-64-24h2-hw'] = @('../Other.Tests.ps1')
