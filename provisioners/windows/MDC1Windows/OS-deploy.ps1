@@ -969,6 +969,7 @@ try {
 catch { Write-Warning $_.Exception.Message }
 
 # Resolve the branch once and use its immutable revision for all deployment assets.
+$pesterCollectorPAT = $null
 Mount-ZDrive
 try {
     $workerImagesPAT = Get-DeploymentPAT
@@ -1001,6 +1002,10 @@ try {
         if ($bootstrapSkipReason) {
             $pool = (Get-DeploymentPool -Config $YAML -NodeName $shortname -RecoveryPool $RecoveryPool -SkipReason $bootstrapSkipReason).Pool
         }
+    }
+    if (-not $bootstrapSkipReason -and $pool.node_options -and $pool.node_options[$shortname] -ceq 'smoke') {
+        try { $pesterCollectorPAT = (Get-Content -LiteralPath 'Z:\secrets\pester-collector-pat.txt' -Raw -ErrorAction Stop).Trim() }
+        catch { Write-Warning 'Smoke report credential is unavailable on the deployment share.' }
     }
 }
 finally {
@@ -1248,11 +1253,18 @@ try {
         New-Item -ItemType Directory -Path $secret_dir -Force -ErrorAction Stop | Out-Null
         [IO.File]::WriteAllText($secret_file, $deploymentSecrets.Yaml)
         Set-Content -LiteralPath $PATsecret_file -Value $workerImagesPAT -Encoding ASCII -NoNewline -ErrorAction Stop
+        $collectorTokenPath = Join-Path $secret_dir 'pester-collector-pat.txt'
+        if (Test-Path -LiteralPath $collectorTokenPath) {
+            Remove-Item -LiteralPath $collectorTokenPath -Force -ErrorAction Stop
+        }
+        if ($pesterCollectorPAT) {
+            Set-Content -LiteralPath $collectorTokenPath -Value $pesterCollectorPAT -Encoding ASCII -NoNewline -ErrorAction Stop
+        }
         $adminPassword = $deploymentSecrets.AdminPassword
     }
 }
 finally {
-    Remove-Variable deploymentSecrets, workerImagesPAT -ErrorAction SilentlyContinue
+    Remove-Variable deploymentSecrets, workerImagesPAT, pesterCollectorPAT -ErrorAction SilentlyContinue
 }
 
 New-Item -ItemType Directory -Path $local_scripts, $local_yaml_dir -Force -ErrorAction Stop | Out-Null

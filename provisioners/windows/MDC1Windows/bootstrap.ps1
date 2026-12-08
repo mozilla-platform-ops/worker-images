@@ -1168,6 +1168,69 @@ function Remove-ProvisioningSecrets {
     }
 }
 
+function Invoke-DeploymentSmoke {
+    param([string] $CollectorToken)
+
+    try {
+        $timeline = Get-ChildItem -LiteralPath 'D:\deployment-timing' -Filter '*.jsonl' -File -ErrorAction Stop | Select-Object -First 1
+        if (-not $timeline) { return }
+        $deployment = Get-Content -LiteralPath $timeline.FullName -TotalCount 1 -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+        $inventory = ConvertFrom-Yaml (Get-Content -LiteralPath 'D:\yaml\pools.yaml' -Raw -ErrorAction Stop) -ErrorAction Stop
+        $pool = $inventory.pools | Where-Object { $_.name -eq $worker_pool_id -and $_.nodes -contains $deployment.node }
+        if (-not $pool.node_options -or $pool.node_options[$deployment.node] -cne 'smoke') { return }
+        if ($deployment.deployment_id -notmatch '^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$' -or -not $worker_images_revision) { throw 'Invalid deployment metadata.' }
+
+        $reportDir = Join-Path 'D:\pester-reports' $deployment.deployment_id
+        Protect-PrivilegedDirectory -Path $reportDir
+        $report = Join-Path $reportDir 'result.json'
+        if (Test-Path -LiteralPath $report) { return }
+        Write-BootstrapTiming pester_start bootstrap_start ([datetimeoffset]::UtcNow)
+        $status = 'error'
+        $xml = ''
+        try {
+            $assets = "https://raw.githubusercontent.com/mozilla-platform-ops/worker-images/$worker_images_revision/provisioners/windows/MDC1Windows"
+            foreach ($file in 'Run-Smoke.ps1', 'WorkerStartup.Tests.ps1') {
+                Invoke-WebRequest -Uri "$assets/$file" -OutFile (Join-Path $reportDir $file) -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop
+            }
+            $process = Start-Process -FilePath "$PSHOME\powershell.exe" -ArgumentList '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File Run-Smoke.ps1' -WorkingDirectory $reportDir -PassThru -ErrorAction Stop
+            if (-not $process.WaitForExit(180000)) {
+                Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+                $status = 'timeout'
+            }
+            elseif ($process.ExitCode -in 0, 1) {
+                $xml = Get-Content -LiteralPath (Join-Path $reportDir 'junit.xml') -Raw -ErrorAction Stop
+                $status = if ($process.ExitCode -eq 0) { 'passed' } else { 'failed' }
+            }
+        }
+        catch { Write-Warning 'Post-deployment Pester could not produce a report.' }
+        $result = [ordered]@{
+            deployment_id = $deployment.deployment_id
+            pool = $worker_pool_id
+            worker_images = $worker_images_revision
+            ronin = $hash
+            status = $status
+            junit = $xml
+        } | ConvertTo-Json -Compress
+        Set-Content -LiteralPath $report -Value $result -Encoding UTF8 -ErrorAction Stop
+        Write-BootstrapTiming pester_end pester_start ([datetimeoffset]::UtcNow) -Detail $status
+        if (-not $CollectorToken) {
+            Write-Warning 'Pester result saved locally. Collector credential is unavailable.'
+            return
+        }
+        try {
+            $body = @{ ref = 'main'; inputs = @{ report = $result } } | ConvertTo-Json -Depth 4 -Compress
+            if ([Text.Encoding]::UTF8.GetByteCount($body) -gt 65000) { throw 'Dispatch payload is too large.' }
+            Invoke-RestMethod -Method Post -Uri 'https://api.github.com/repos/mozilla-platform-ops/hw-win-pester-collector/actions/workflows/collect.yml/dispatches' -Headers @{
+                Authorization = "Bearer $CollectorToken"
+                Accept = 'application/vnd.github+json'
+                'X-GitHub-Api-Version' = '2022-11-28'
+            } -Body $body -ContentType 'application/json' -TimeoutSec 20 -ErrorAction Stop | Out-Null
+        }
+        catch { Write-Warning 'Pester result saved locally. GitHub collector dispatch failed.' }
+    }
+    catch { Write-Warning 'Post-deployment Pester could not run.' }
+}
+
 function Complete-RoninBootstrap {
     param([int]$PuppetExitCode, [switch]$StartMaintenance)
 
@@ -1191,7 +1254,15 @@ function Complete-RoninBootstrap {
 
         Write-Log -Message "Puppet apply succeeded (exit $PuppetExitCode)." -severity 'DEBUG'
         Set-ItemProperty -LiteralPath $ronnin_key -Name last_run_exit -Value $PuppetExitCode -ErrorAction Stop
+        $collectorToken = $null
+        $collectorTokenPath = 'D:\secrets\pester-collector-pat.txt'
+        if ([IO.File]::Exists($collectorTokenPath)) {
+            try { $collectorToken = [IO.File]::ReadAllText($collectorTokenPath).Trim() }
+            catch { Write-Warning 'The staged Pester collector credential could not be read.' }
+        }
         Remove-ProvisioningSecrets
+        Invoke-DeploymentSmoke -CollectorToken $collectorToken
+        Remove-Variable collectorToken
         Set-ItemProperty -LiteralPath $ronnin_key -Name bootstrap_stage -Value 'complete' -ErrorAction Stop
         if (-not $startMaintenance -and $PuppetExitCode -eq 0) { Start-Sleep -Seconds 120 }
         Write-BootstrapTiming bootstrap_end bootstrap_start ([datetimeoffset]::UtcNow) $bootstrapTimer.Elapsed.TotalSeconds

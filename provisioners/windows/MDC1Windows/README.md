@@ -67,3 +67,32 @@ and configures NXLog to read the entire active timeline from D: and forward
 each new line as a readable message. Durations and totals use minutes and
 seconds, for example `2m 08.4s`. The JSON keeps the original UTC timestamp
 and numeric seconds.
+
+## Post-deployment Pester smoke tests
+
+Add `smoke` under a hostname in its pool's `node_options` map. Keep the hostname
+in the existing `nodes` list so PXE and pool audit tools can find it. This
+works with any Ronin-managed pool in this deployment inventory.
+
+```yaml
+    nodes:
+      - nuc13-071
+    node_options:
+      nuc13-071: smoke
+```
+
+Bootstrap runs the smoke suite after a successful Puppet apply and before
+handing off to maintenance. The deployment ID identifies a local report under
+`D:\pester-reports`. Failures and timeouts are reported and the worker can
+start. The public report includes test names and verdicts. Raw diagnostics
+stay out of the report.
+
+For publishing, stage a fine-grained PAT with Actions write permission on
+`mozilla-platform-ops/hw-win-pester-collector` as
+`Z:\secrets\pester-collector-pat.txt` on the deployment share. Bootstrap
+reads the staged copy before the existing secret cleanup. The collector's
+`collect.yml` workflow must be available on its default branch.
+Worker Images reads reports hourly and on demand with
+`HW_PESTER_COLLECTOR_READ_TOKEN`, which needs Actions read only on the
+collector. Each Worker Images run summarizes the preceding 24 hours and
+attaches the reports.

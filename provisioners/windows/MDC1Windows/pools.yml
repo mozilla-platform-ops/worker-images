@@ -1,6 +1,7 @@
 # Optional per-pool fleetbench_on_deploy: true forces one CPU benchmark after each
 # OS deployment, then the normal 72-hour cadence. Omit the key to reuse recent D: results.
 # Presence enables the override regardless of value.
+# Optional node_options maps a hostname in nodes to smoke for post-Puppet Pester.
 ---
 pools:
   # RELOPS-2612: route the accessibility host to the non-Ronin implementation branch.
@@ -116,6 +117,8 @@ pools:
     nodes:
     - nuc13-018
     - nuc13-071
+    node_options:
+      nuc13-071: smoke
   - name: "win11-64-24h2-hw"
     openvox_version: "8.19.2"
     puppet_version: "8.10.0"
