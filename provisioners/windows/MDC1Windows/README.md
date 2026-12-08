@@ -34,6 +34,11 @@ files older than 30 days when it has verified UTC.
 - `bootstrap_launcher_start` covers the handoff to the bootstrap script.
   `bootstrap_start` and `bootstrap_end` bracket the script through
   completion, including Puppet and any wait before the reboot.
+
+Windows hardware pools with a Ronin pin that includes the early observability
+manifest start NSClient and NXLog before the full Puppet apply and start
+`maintain_system` immediately after Puppet succeeds. Older pins use the
+reboot-triggered maintenance task.
 - Fleetbench records `fleetbench_start` and `fleetbench_end` only when the
   collector runs. `worker_runner_start` uses the Windows process creation
   time. Startup observes worker-runner for 30 seconds, and the existing

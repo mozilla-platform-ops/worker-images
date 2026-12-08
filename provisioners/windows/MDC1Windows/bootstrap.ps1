@@ -1169,14 +1169,13 @@ function Remove-ProvisioningSecrets {
 }
 
 function Complete-RoninBootstrap {
-    param([int]$PuppetExitCode)
+    param([int]$PuppetExitCode, [switch]$StartMaintenance)
 
     $functionStartedUtc = [datetimeoffset]::UtcNow
     $functionTimer = [Diagnostics.Stopwatch]::StartNew()
     $functionInvocationId = [guid]::NewGuid()
     if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
     try {
-        $startMaintenance = $worker_pool_id -eq 'win11-64-24h2-hw-perf-debug'
         if ($startMaintenance) {
             $maintenance = Get-ScheduledTask -TaskPath '\' -TaskName 'maintain_system' -ErrorAction Stop
             $userInit = Get-ScheduledTask -TaskPath '\' -TaskName 'at_task_user_logon' -ErrorAction Stop
@@ -1265,7 +1264,10 @@ function Run-Ronin-Run {
                 '--hiera_config=hiera.yaml'
             )
             $earlyManifest = 'provisioners\windows\early_observability.pp'
-            if ($worker_pool_id -eq 'win11-64-24h2-hw-perf-debug' -and (Test-Path -LiteralPath $earlyManifest -PathType Leaf)) {
+            # Older Ronin pins need a reboot to run the user-init and maintenance tasks.
+            $hardwareStartup = $worker_pool_id -match '^win[0-9]+-.*-hw(?:-|$)' -and
+                (Test-Path -LiteralPath $earlyManifest -PathType Leaf)
+            if ($hardwareStartup) {
                 $earlyTimer = [Diagnostics.Stopwatch]::StartNew()
                 Write-BootstrapTiming early_observability_start '' ([datetimeoffset]::UtcNow)
                 puppet apply $earlyManifest @puppetApplyOptions --logdest "$logdir\$logdate-early-observability-puppet.json"
@@ -1283,7 +1285,7 @@ function Run-Ronin-Run {
 
             switch ($puppet_exit) {
                 { $_ -in 0, 2 } {
-                    Complete-RoninBootstrap -PuppetExitCode $puppet_exit
+                    Complete-RoninBootstrap -PuppetExitCode $puppet_exit -StartMaintenance:$hardwareStartup
                 }
                 1 {
                     Write-Log -message ('{0} :: Puppet apply failed :: Error code {1}' -f $($MyInvocation.MyCommand.Name), $puppet_exit) -severity 'DEBUG'

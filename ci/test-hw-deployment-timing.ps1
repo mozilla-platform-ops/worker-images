@@ -16,6 +16,13 @@ foreach ($script in 'OS-deploy.ps1', 'Get-Bootstrap.ps1', 'bootstrap.ps1', 'Writ
         $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Complete-RoninBootstrap'
     }, $false)
     . ([scriptblock]::Create($complete.Extent.Text))
+    $startupCheck = $bootstrapAst.Find({
+        param($node)
+        $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+            $node.Left.Extent.Text -eq '$hardwareStartup'
+    }, $true)
+    $checkStartup = [scriptblock]::Create($startupCheck.Extent.Text + "`n" + '$hardwareStartup')
+    function Test-Path { param($LiteralPath, $PathType) $hasEarlyManifest }
 
     function Get-ScheduledTask {
         param($TaskPath, $TaskName)
@@ -32,24 +39,30 @@ foreach ($script in 'OS-deploy.ps1', 'Get-Bootstrap.ps1', 'bootstrap.ps1', 'Writ
     function Remove-ProvisioningSecrets { $calls.Add('cleanup') }
     function Write-BootstrapTiming { $calls.Add($args[0]) }
     function Write-Log {}
+    function Start-Sleep { param($Seconds) $calls.Add("sleep=$Seconds") }
     function Restart-Computer { param([switch]$Confirm, [switch]$Force) $calls.Add('reboot') }
 
-    $worker_pool_id = 'win11-64-24h2-hw-perf-debug'
+    $earlyManifest = 'provisioners\windows\early_observability.pp'
+    $hasEarlyManifest = $true
     $ronnin_key = 'fixture'
     $bootstrapTimer = [Diagnostics.Stopwatch]::StartNew()
     $bootTime = [datetime]::UtcNow
     $calls = [Collections.Generic.List[string]]::new()
     $maintenanceState = 'Ready'
     $failDispatch = $false
-    Complete-RoninBootstrap -PuppetExitCode 2
     $expected = "first_worker_boot=$($bootTime.ToFileTimeUtc()),last_run_exit=2,cleanup,bootstrap_stage=complete,bootstrap_end,maintain_system,maintenance_task_dispatched"
-    if (($calls -join ',') -ne $expected) {
-        throw "Incorrect bootstrap handoff: $calls"
+    foreach ($suffix in '', '-ref', '-ref-alpha', '-relops1213', '-perf-debug', '-alpha') {
+        $worker_pool_id = "win11-64-24h2-hw$suffix"
+        $calls.Clear()
+        Complete-RoninBootstrap -PuppetExitCode 2 -StartMaintenance:(& $checkStartup)
+        if (($calls -join ',') -ne $expected) {
+            throw "Incorrect bootstrap handoff for ${worker_pool_id}: $calls"
+        }
     }
 
     $calls.Clear()
     $failDispatch = $true
-    Complete-RoninBootstrap -PuppetExitCode 0
+    Complete-RoninBootstrap -PuppetExitCode 0 -StartMaintenance:(& $checkStartup)
     if (($calls | Select-Object -Last 2) -join ',' -ne 'maintenance_task_dispatch_failed,reboot') {
         throw "Failed task launch should fall back to the boot trigger: $calls"
     }
@@ -57,10 +70,22 @@ foreach ($script in 'OS-deploy.ps1', 'Get-Bootstrap.ps1', 'bootstrap.ps1', 'Writ
     $calls.Clear()
     $maintenanceState = 'Disabled'
     $failure = $null
-    try { Complete-RoninBootstrap -PuppetExitCode 2 }
+    try { Complete-RoninBootstrap -PuppetExitCode 2 -StartMaintenance:(& $checkStartup) }
     catch { $failure = $_ }
     if ($failure.Exception.Message -notmatch 'maintain_system.*unavailable' -or $calls.Count) {
         throw 'An unavailable maintenance task must fail before cleanup and completion.'
+    }
+
+    $worker_pool_id = 'win11-26h2-a11y'
+    if (& $checkStartup) {
+        throw 'The standalone accessibility pool should skip hardware startup.'
+    }
+    $worker_pool_id = 'win11-64-24h2-hw'
+    $hasEarlyManifest = $false
+    $calls.Clear()
+    Complete-RoninBootstrap -PuppetExitCode 0 -StartMaintenance:(& $checkStartup)
+    if (($calls -join ',') -ne 'last_run_exit=0,cleanup,bootstrap_stage=complete,sleep=120,bootstrap_end,reboot') {
+        throw "An older Ronin pin should keep the reboot path: $calls"
     }
 }
 
