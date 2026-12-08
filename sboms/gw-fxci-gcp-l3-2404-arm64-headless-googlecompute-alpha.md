@@ -29,8 +29,8 @@
 
 | Type | Cache | Source |
 | --- | --- | --- |
-| Gecko Git | gecko-level-3-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@b896c409ae646daa5a4a2eedf5bc3023ac717af1 |
-| Gecko Git | gecko-level-3-checkouts-git-shallow-v1 | mozilla-firefox/firefox@b896c409ae646daa5a4a2eedf5bc3023ac717af1 |
+| Gecko Git | gecko-level-3-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@232ab7b40b245b1db6cf76f62000cb8e772a3444 |
+| Gecko Git | gecko-level-3-checkouts-git-shallow-v1 | mozilla-firefox/firefox@232ab7b40b245b1db6cf76f62000cb8e772a3444 |
 
 ## Python packages
 
@@ -364,8 +364,8 @@
 | libestr0:arm64 | 0.1.11-1build1 | arm64 |
 | libevdev2:arm64 | 1.13.1+dfsg-1build1 | arm64 |
 | libevent-core-2.1-7t64:arm64 | 2.1.12-stable-9ubuntu2.3 | arm64 |
-| libexpat1-dev:arm64 | 2.6.1-2ubuntu0.8 | arm64 |
-| libexpat1:arm64 | 2.6.1-2ubuntu0.8 | arm64 |
+| libexpat1-dev:arm64 | 2.6.1-2ubuntu0.9 | arm64 |
+| libexpat1:arm64 | 2.6.1-2ubuntu0.9 | arm64 |
 | libext2fs2t64:arm64 | 1.47.0-2.4~exp1ubuntu4.1 | arm64 |
 | libfakeroot:arm64 | 1.33-1 | arm64 |
 | libfastjson4:arm64 | 1.2304.0-1build1 | arm64 |
