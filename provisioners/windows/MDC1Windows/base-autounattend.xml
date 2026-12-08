@@ -89,16 +89,6 @@
 		</component>
 		<component name="Microsoft-Windows-Shell-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
 			<UserAccounts>
-				<LocalAccounts>
-					<LocalAccount wcm:action="add">
-						<Name>User</Name>
-						<Group>Users</Group>
-						<Password>
-							<Value>NotARealPassword</Value>
-							<PlainText>true</PlainText>
-						</Password>
-					</LocalAccount>
-				</LocalAccounts>
                 <AdministratorPassword>
                     <Value>NotARealPassword</Value>
                     <PlainText>true</PlainText>
@@ -121,31 +111,7 @@
 			<FirstLogonCommands>
 				<SynchronousCommand wcm:action="add">
 					<Order>1</Order>
-					<CommandLine>reg.exe add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon" /v AutoLogonCount /t REG_DWORD /d 0 /f</CommandLine>
-				</SynchronousCommand>
-				<SynchronousCommand wcm:action="add">
-					<Order>2</Order>
-					<CommandLine>cmd /c mkdir C:\bootstrap</CommandLine>
-				</SynchronousCommand>
-				<SynchronousCommand wcm:action="add">
-					<Order>3</Order>
-					<CommandLine>powershell.exe -NoProfile -Command "$a=[System.Security.AccessControl.DirectorySecurity]::new();$a.SetSecurityDescriptorSddlForm('O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)');Set-Acl -LiteralPath C:\bootstrap -AclObject $a"</CommandLine>
-				</SynchronousCommand>
-				<SynchronousCommand wcm:action="add">
-					<Order>4</Order>
-					<CommandLine>powershell.exe Copy-Item -Path D:\secrets\vault.yaml -Destination C:\bootstrap -Force </CommandLine>
-				</SynchronousCommand>
-				<SynchronousCommand wcm:action="add">
-					<Order>5</Order>
-					<CommandLine>powercfg.exe -x -standby-timeout-ac 0 </CommandLine>
-				</SynchronousCommand>
-				<SynchronousCommand wcm:action="add">
-					<Order>6</Order>
-					<CommandLine>powercfg.exe -x -monitor-timeout-ac 0 </CommandLine>
-				</SynchronousCommand>
-				<SynchronousCommand wcm:action="add">
-					<Order>7</Order>
-					<CommandLine>powershell.exe -ExecutionPolicy Bypass -File D:\scripts\Get-Bootstrap.ps1 </CommandLine>
+					<CommandLine>powershell.exe -NoProfile -ExecutionPolicy Bypass -File D:\scripts\Get-Bootstrap.ps1 -FirstLogon</CommandLine>
 				</SynchronousCommand>
 			</FirstLogonCommands>
 		</component>

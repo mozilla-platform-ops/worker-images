@@ -15,21 +15,55 @@ the appropriate worker pool, and redeploy to resume normal bootstrap.
 
 ## Reimage timing
 
-Search Papertrail for `DeployTiming`. The `BootStrap` event contains a JSON
-record with a `deployment_id`, node, pool, image, and UTC timestamps. Use those
-timestamps, not the time Papertrail received the event. If a bootstrap retry
-logs the same `deployment_id`, count it as the same install.
+The active deployment timeline is `D:\deployment-timing\<deployment_id>.jsonl`.
+Each line contains the UTC timestamp, the total seconds since OS-deploy
+started (`elapsed_seconds`). Where a milestone has a matching earlier event,
+`since_event` names it and `duration_seconds` gives the time between them. The log starts at `os_deploy_start` and closes
+at `worker_runner_start`. WinPE saves the entry timestamp as soon as D: is
+available and protected. A new deployment archives the prior timeline on D:
+when the partition is reused. Before creating a new timeline, WinPE moves old
+logs and clock metadata into `D:\deployment-timing\back` and removes archived
+files older than 30 days when it has verified UTC.
 
-- `winpe_start_utc`: entry to the `OS-deploy.ps1` invocation that installs Windows.
-- `media_copy_start_utc` and `media_copy_end_utc`: copy of the image from MDT.
-  On a media cache hit, both are absent and `media_cache_hit` is `true`.
-- `install_start_utc`: launch of Windows Setup or start of DISM apply, as shown
-  by `install_method`. Direct DISM apply also records `image_applied_utc` and
-  `winpe_reboot_utc`.
-- `bootstrap_start_utc`: first `Get-Bootstrap.ps1` entry for worker bootstrap.
+- A media copy records `media_copy_start` and `media_copy_end`. A cached
+  image records `media_cache_hit`.
+- Direct DISM apply records `image_apply_start` and `image_apply_end`
+  around DISM, followed by `winpe_reboot`. On the Windows Setup path,
+  `image_apply_end` is recorded at the first specialize command, so its
+  duration includes the boot into specialize.
+- `bootstrap_launcher_start` covers the handoff to the bootstrap script.
+  `bootstrap_start` and `bootstrap_end` bracket the script through
+  completion, including Puppet and any wait before the reboot.
 
-WinPE stages `D:\scripts\deploy-timing.json` after disk and media cache cleanup.
-The Windows launcher adds its timestamp, and `bootstrap.ps1` logs the record
-after NXLog starts. Attempts that never reach this point do not get this event.
-Use `Set-PXE` for the reboot request, `Run-Ronin-Run` for Puppet timing, and a
-successful Taskcluster smoke task for worker readiness.
+Windows hardware pools with a Ronin pin that includes the early observability
+manifest start NSClient and NXLog before the full Puppet apply and start
+`maintain_system` immediately after Puppet succeeds. Older pins use the
+reboot-triggered maintenance task.
+- Fleetbench records `fleetbench_start` and `fleetbench_end` only when the
+  collector runs. `worker_runner_start` uses the Windows process creation
+  time. Startup observes worker-runner for 30 seconds, and the existing
+  watchdog can record a later start.
+
+PowerShell functions in OS-deploy, Get-Bootstrap, bootstrap, hardware
+MaintainSystem, and the worker watchdog also write `function_start` and
+`function_end` events. Each invocation has its own ID, script and function
+name, and cumulative elapsed seconds. The end event includes the call
+duration. Function parameters and output stay out of the timeline. WinPE
+buffers events until it can write to D:. A reboot or interruption can leave
+a start event without an end event.
+
+WinPE queries the MDC1 NTP peer and uses a stopwatch to reconstruct the
+OS-deploy entry time and buffer timestamps recorded before the query.
+Windows checks the same peer at bootstrap and at worker-runner startup.
+When reference time cannot be verified, the log flags the clock and leaves
+the cross-boot total empty. Stopwatch durations remain available for
+same-boot work.
+
+PXE preserves existing Fleetbench results on D:. Ronin reuses them for 72 hours.
+
+Search Papertrail for `DeployTiming` and filter by `deployment_id` to follow
+one run. During Puppet bootstrap, Ronin brings up NSClient++ for monitoring
+and configures NXLog to read the entire active timeline from D: and forward
+each new line as a readable message. Durations and totals use minutes and
+seconds, for example `2m 08.4s`. The JSON keeps the original UTC timestamp
+and numeric seconds.
