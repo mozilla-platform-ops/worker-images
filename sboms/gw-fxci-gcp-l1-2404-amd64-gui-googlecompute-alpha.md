@@ -29,11 +29,11 @@
 
 | Type | Cache | Source |
 | --- | --- | --- |
-| Gecko Git | gecko-level-1-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@b896c409ae646daa5a4a2eedf5bc3023ac717af1 |
-| Gecko Git | gecko-level-3-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@b896c409ae646daa5a4a2eedf5bc3023ac717af1 |
-| Gecko Git | gecko-level-1-checkouts-git-shallow-v1 | mozilla-firefox/firefox@b896c409ae646daa5a4a2eedf5bc3023ac717af1 |
-| Docker image | docker-image-static-analysis-build | [Jc0dkMb6Q8GvngO_X0BNag](https://firefox-ci-tc.services.mozilla.com/tasks/Jc0dkMb6Q8GvngO_X0BNag) |
+| Gecko Git | gecko-level-1-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@232ab7b40b245b1db6cf76f62000cb8e772a3444 |
+| Gecko Git | gecko-level-3-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@232ab7b40b245b1db6cf76f62000cb8e772a3444 |
+| Gecko Git | gecko-level-1-checkouts-git-shallow-v1 | mozilla-firefox/firefox@232ab7b40b245b1db6cf76f62000cb8e772a3444 |
 | Docker image | docker-image-lint | [SlKoftBjQNaBN4tq6BbOvA](https://firefox-ci-tc.services.mozilla.com/tasks/SlKoftBjQNaBN4tq6BbOvA) |
+| Docker image | docker-image-static-analysis-build | [Jc0dkMb6Q8GvngO_X0BNag](https://firefox-ci-tc.services.mozilla.com/tasks/Jc0dkMb6Q8GvngO_X0BNag) |
 
 ## Python packages
 
@@ -786,8 +786,8 @@
 | libexempi8:amd64 | 2.6.5-1build1 | amd64 |
 | libexif12:amd64 | 0.6.24-1ubuntu0.24.04.1 | amd64 |
 | libexiv2-27:amd64 | 0.27.6-1ubuntu0.3 | amd64 |
-| libexpat1-dev:amd64 | 2.6.1-2ubuntu0.8 | amd64 |
-| libexpat1:amd64 | 2.6.1-2ubuntu0.8 | amd64 |
+| libexpat1-dev:amd64 | 2.6.1-2ubuntu0.9 | amd64 |
+| libexpat1:amd64 | 2.6.1-2ubuntu0.9 | amd64 |
 | libext2fs2t64:amd64 | 1.47.0-2.4~exp1ubuntu4.1 | amd64 |
 | libexttextcat-2.0-0:amd64 | 3.4.7-1build1 | amd64 |
 | libexttextcat-data | 3.4.7-1build1 | all |
@@ -1146,7 +1146,7 @@
 | libopencore-amrwb0:amd64 | 0.1.6-1build1 | amd64 |
 | libopengl0:amd64 | 1.7.0-1build1 | amd64 |
 | libopeniscsiusr | 2.1.9-3ubuntu5.6 | amd64 |
-| libopenjp2-7:amd64 | 2.5.0-2ubuntu0.5 | amd64 |
+| libopenjp2-7:amd64 | 2.5.0-2ubuntu0.6 | amd64 |
 | libopenmpt0t64:amd64 | 0.7.3-1.1build3 | amd64 |
 | libopus0:amd64 | 1.4-1build1 | amd64 |
 | liborc-0.4-0t64:amd64 | 1:0.4.38-1ubuntu0.1 | amd64 |
@@ -1318,7 +1318,7 @@
 | libsmbclient0:amd64 | 2:4.19.5+dfsg-4ubuntu9.9 | amd64 |
 | libsnapd-glib-2-1:amd64 | 1.64-0ubuntu5 | amd64 |
 | libsnappy1v5:amd64 | 1.1.10-1build1 | amd64 |
-| libsndfile1:amd64 | 1.2.2-1ubuntu5.24.04.2 | amd64 |
+| libsndfile1:amd64 | 1.2.2-1ubuntu5.24.04.3 | amd64 |
 | libsnmp-base | 5.9.4+dfsg-1.1ubuntu3.3 | all |
 | libsnmp40t64:amd64 | 5.9.4+dfsg-1.1ubuntu3.3 | amd64 |
 | libsodium23:amd64 | 1.0.18-1ubuntu0.24.04.1 | amd64 |

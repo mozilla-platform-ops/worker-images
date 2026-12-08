@@ -13,7 +13,7 @@
 ## Operating system
 
 - OS: Ubuntu 24.04.5 LTS (Noble Numbat)
-- Kernel: Linux 6.17.0-1022-gcp x86_64 GNU/Linux
+- Kernel: Linux 7.0.0-1021-gcp x86_64 GNU/Linux
 - Machine architecture: x86_64
 
 ## Taskcluster tools
@@ -29,9 +29,9 @@
 
 | Type | Cache | Source |
 | --- | --- | --- |
-| Gecko Git | gecko-level-1-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@b896c409ae646daa5a4a2eedf5bc3023ac717af1 |
-| Gecko Git | gecko-level-3-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@b896c409ae646daa5a4a2eedf5bc3023ac717af1 |
-| Gecko Git | gecko-level-1-checkouts-git-shallow-v1 | mozilla-firefox/firefox@b896c409ae646daa5a4a2eedf5bc3023ac717af1 |
+| Gecko Git | gecko-level-1-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@232ab7b40b245b1db6cf76f62000cb8e772a3444 |
+| Gecko Git | gecko-level-3-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@232ab7b40b245b1db6cf76f62000cb8e772a3444 |
+| Gecko Git | gecko-level-1-checkouts-git-shallow-v1 | mozilla-firefox/firefox@232ab7b40b245b1db6cf76f62000cb8e772a3444 |
 | Docker image | docker-image-static-analysis-build | [Jc0dkMb6Q8GvngO_X0BNag](https://firefox-ci-tc.services.mozilla.com/tasks/Jc0dkMb6Q8GvngO_X0BNag) |
 | Docker image | docker-image-lint | [SlKoftBjQNaBN4tq6BbOvA](https://firefox-ci-tc.services.mozilla.com/tasks/SlKoftBjQNaBN4tq6BbOvA) |
 
@@ -417,8 +417,8 @@
 | libestr0:amd64 | 0.1.11-1build1 | amd64 |
 | libevdev2:amd64 | 1.13.1+dfsg-1build1 | amd64 |
 | libevent-core-2.1-7t64:amd64 | 2.1.12-stable-9ubuntu2.3 | amd64 |
-| libexpat1-dev:amd64 | 2.6.1-2ubuntu0.8 | amd64 |
-| libexpat1:amd64 | 2.6.1-2ubuntu0.8 | amd64 |
+| libexpat1-dev:amd64 | 2.6.1-2ubuntu0.9 | amd64 |
+| libexpat1:amd64 | 2.6.1-2ubuntu0.9 | amd64 |
 | libext2fs2t64:amd64 | 1.47.0-2.4~exp1ubuntu4.1 | amd64 |
 | libfakeroot:amd64 | 1.33-1 | amd64 |
 | libfastjson4:amd64 | 1.2304.0-1build1 | amd64 |
@@ -723,13 +723,10 @@
 | libzstd1:amd64 | 1.5.5+dfsg2-2ubuntu0.1 | amd64 |
 | linux-base | 4.5ubuntu9+24.04.2 | all |
 | linux-gcp | 7.0.0-1021.23~24.04.1 | amd64 |
-| linux-gcp-6.17-headers-6.17.0-1022 | 6.17.0-1022.25 | amd64 |
 | linux-gcp-7.0-headers-7.0.0-1021 | 7.0.0-1021.23~24.04.1 | amd64 |
 | linux-gcp-7.0-tools-7.0.0-1021 | 7.0.0-1021.23~24.04.1 | amd64 |
-| linux-headers-6.17.0-1022-gcp | 6.17.0-1022.25 | amd64 |
 | linux-headers-7.0.0-1021-gcp | 7.0.0-1021.23~24.04.1 | amd64 |
 | linux-headers-gcp | 7.0.0-1021.23~24.04.1 | amd64 |
-| linux-image-6.17.0-1022-gcp | 6.17.0-1022.25 | amd64 |
 | linux-image-7.0.0-1021-gcp | 7.0.0-1021.23~24.04.1 | amd64 |
 | linux-image-gcp | 7.0.0-1021.23~24.04.1 | amd64 |
 | linux-libc-dev:amd64 | 6.8.0-155.155 | amd64 |
