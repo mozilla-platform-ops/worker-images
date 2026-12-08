@@ -74,49 +74,6 @@ function Move-DeploymentTimingHistory {
     }
 }
 
-function Copy-LegacyFleetbenchResults {
-    param(
-        [string]$Source = 'C:\fleetbench',
-        [string]$Destination = 'D:\fleetbench',
-        [string]$Node
-    )
-    $functionStartedUtc = [datetimeoffset]::UtcNow
-    $functionTimer = [Diagnostics.Stopwatch]::StartNew()
-    $functionInvocationId = [guid]::NewGuid()
-    if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -Start }
-    try {
-        $sourceResults = Join-Path $Source 'results'
-        if (-not (Test-Path -LiteralPath $sourceResults -PathType Container)) { return }
-        $destinationResults = Join-Path $Destination 'results'
-        foreach ($path in $Source, $sourceResults, $Destination, $destinationResults) {
-            $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
-            if ($item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-                throw "Fleetbench directory is a reparse point: $path"
-            }
-        }
-
-        $pattern = '^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z_' + [regex]::Escape($Node) + '_cpu\.json$'
-        foreach ($result in (Get-ChildItem -LiteralPath $sourceResults -Filter '*.json' -File -ErrorAction Stop)) {
-            if (($result.Name -notmatch $pattern -and $result.Name -ne 'fleetbench_status.json') -or
-                ($result.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
-            $target = Join-Path $destinationResults $result.Name
-            if (Test-Path -LiteralPath $target) { continue }
-
-            try { $null = Get-Content -LiteralPath $result.FullName -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
-            catch { continue }
-            New-Item -ItemType Directory -Path $destinationResults -Force -ErrorAction Stop | Out-Null
-            $temporary = Join-Path $destinationResults ("$([guid]::NewGuid()).partial")
-            Copy-Item -LiteralPath $result.FullName -Destination $temporary -ErrorAction Stop
-            [IO.File]::SetLastWriteTimeUtc($temporary, $result.LastWriteTimeUtc)
-            Move-Item -LiteralPath $temporary -Destination $target -ErrorAction Stop
-        }
-    }
-    catch { Write-Warning "Could not preserve legacy Fleetbench history: $($_.Exception.Message)" }
-    finally {
-        if (${function:Write-DeploymentFunctionTiming}) { Write-DeploymentFunctionTiming $MyInvocation.MyCommand.Name $functionStartedUtc $functionInvocationId -DurationSeconds $functionTimer.Elapsed.TotalSeconds }
-    }
-}
-
 function Deploy-OS-Dev {
     param (
         [string]$branch,
@@ -1153,9 +1110,6 @@ Write-Host "Partition labeling check and adjustments complete."
 # D: persists across deployments and contains WIMs, bootstrap executables, and secrets.
 # Restrict it before inspecting or reusing any cached content.
 Protect-ProvisioningDrive -Fresh:(-not $skipPartitioning)
-if ($WorkerPool -eq 'win11-64-24h2-hw-perf-debug') {
-    Copy-LegacyFleetbenchResults -Node $shortname
-}
 
 try {
     New-Item -ItemType Directory -Path $timingDirectory -Force -ErrorAction Stop | Out-Null

@@ -91,12 +91,6 @@ foreach ($script in 'OS-deploy.ps1', 'Get-Bootstrap.ps1', 'bootstrap.ps1', 'Writ
 
 $deployAst = [System.Management.Automation.Language.Parser]::ParseFile(
     (Join-Path $deployRoot 'OS-deploy.ps1'), [ref]$null, [ref]$null)
-$migration = $deployAst.Find({
-    param($node)
-    $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Copy-LegacyFleetbenchResults'
-}, $false)
-. ([scriptblock]::Create($migration.Extent.Text))
-
 $retention = $deployAst.Find({
     param($node)
     $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Move-DeploymentTimingHistory'
@@ -146,27 +140,6 @@ try {
     }
     Remove-Item -LiteralPath $history -Recurse -Force
 
-    $source = Join-Path $directory 'old'
-    $destination = Join-Path $directory 'persistent'
-    $sourceResults = New-Item -ItemType Directory -Path (Join-Path $source 'results') -Force
-    $resultName = '2026-12-02T21-00-00Z_nuc13-154_cpu.json'
-    $sourceResult = Join-Path $sourceResults.FullName $resultName
-    Set-Content -LiteralPath $sourceResult -Value '{"sample":1}'
-    (Get-Item -LiteralPath $sourceResult).LastWriteTimeUtc = [datetime]'2026-12-02T21:00:00Z'
-    Set-Content -LiteralPath (Join-Path $sourceResults.FullName '2026-12-02T21-00-00Z_other_cpu.json') -Value '{}'
-    Set-Content -LiteralPath (Join-Path $sourceResults.FullName '2026-12-02T22-00-00Z_nuc13-154_cpu.json') -Value 'partial'
-    Copy-LegacyFleetbenchResults -Source $source -Destination $destination -Node nuc13-154
-    $migrated = @(Get-ChildItem -LiteralPath (Join-Path $destination 'results') -File)
-    if ($migrated.Count -ne 1 -or $migrated[0].Name -ne $resultName -or
-        $migrated[0].LastWriteTimeUtc -ne (Get-Item -LiteralPath $sourceResult).LastWriteTimeUtc) {
-        throw 'Fleetbench migration lost the result age or copied an unrelated/partial result.'
-    }
-    Set-Content -LiteralPath $sourceResult -Value '{"sample":2}'
-    Copy-LegacyFleetbenchResults -Source $source -Destination $destination -Node nuc13-154
-    if ((Get-Content -LiteralPath $migrated[0].FullName -Raw | ConvertFrom-Json).sample -ne 1) {
-        throw 'Fleetbench migration overwrote existing history.'
-    }
-    Remove-Item -LiteralPath $source, $destination -Recurse -Force
     $deployStart = [datetimeoffset]'2026-12-02T21:00:00Z'
     & $writer -Directory $directory -Event bootstrap_start
     if (Get-ChildItem -LiteralPath $directory) { throw 'A legacy install must not create a timeline.' }

@@ -59,9 +59,7 @@ When reference time cannot be verified, the log flags the clock and leaves
 the cross-boot total empty. Stopwatch durations remain available for
 same-boot work.
 
-On perf-debug, WinPE preserves existing Fleetbench result envelopes from the
-previous Windows installation before replacing C:. Ronin keeps subsequent
-results on D: and reuses them for 72 hours.
+PXE preserves existing Fleetbench results on D:. Ronin reuses them for 72 hours.
 
 Search Papertrail for `DeployTiming` and filter by `deployment_id` to follow
 one run. During Puppet bootstrap, Ronin brings up NSClient++ for monitoring
