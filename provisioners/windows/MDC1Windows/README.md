@@ -100,8 +100,9 @@ stay out of the report.
 
 For publishing, stage a fine-grained PAT with Actions write permission on
 `mozilla-platform-ops/hw-win-pester-collector` as
-`Z:\secrets\pester-collector-pat.txt` on the deployment share. Bootstrap
-reads the staged copy before the existing secret cleanup. The collector's
+`Z:\secrets\GH_pester_token.txt` on the deployment share. The file contains
+only the raw PAT on one plain-text line. Bootstrap reads the staged copy
+before the existing secret cleanup. The collector's
 `collect.yml` workflow must be available on its default branch.
 Worker Images reads reports hourly and on demand with
 `HW_PESTER_COLLECTOR_READ_TOKEN`, which needs Actions read only on the

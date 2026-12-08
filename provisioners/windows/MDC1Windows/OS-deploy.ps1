@@ -1005,7 +1005,7 @@ try {
     }
     $pesterSuite = if ($pool.node_options -and $shortname) { $pool.node_options[$shortname] }
     if (-not $bootstrapSkipReason -and $pesterSuite -and $YAML.pester_suites -and $YAML.pester_suites[$pesterSuite]) {
-        try { $pesterCollectorPAT = (Get-Content -LiteralPath 'Z:\secrets\pester-collector-pat.txt' -Raw -ErrorAction Stop).Trim() }
+        try { $pesterCollectorPAT = (Get-Content -LiteralPath 'Z:\secrets\GH_pester_token.txt' -Raw -ErrorAction Stop).Trim() }
         catch { Write-Warning 'Smoke report credential is unavailable on the deployment share.' }
     }
 }
@@ -1254,7 +1254,7 @@ try {
         New-Item -ItemType Directory -Path $secret_dir -Force -ErrorAction Stop | Out-Null
         [IO.File]::WriteAllText($secret_file, $deploymentSecrets.Yaml)
         Set-Content -LiteralPath $PATsecret_file -Value $workerImagesPAT -Encoding ASCII -NoNewline -ErrorAction Stop
-        $collectorTokenPath = Join-Path $secret_dir 'pester-collector-pat.txt'
+        $collectorTokenPath = Join-Path $secret_dir 'GH_pester_token.txt'
         if (Test-Path -LiteralPath $collectorTokenPath) {
             Remove-Item -LiteralPath $collectorTokenPath -Force -ErrorAction Stop
         }
