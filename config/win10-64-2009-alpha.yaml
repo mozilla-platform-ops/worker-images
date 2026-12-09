@@ -24,8 +24,8 @@ vm:
     worker_pool_id: win10-64-2009-alpha
     sourceOrganization: mozilla-platform-ops
     sourceRepository: ronin_puppet
-    sourceBranch: "default"
-    deploymentId: "default"
+    sourceBranch: "relops-2699-tc-118.1.0"
+    deploymentId: "4c42ee7ac45a954ca5113f6faa6ef5701fe0781c"
     managed_by: packer
 tests:
   - microsoft_vcc_win10_win11_x64.tests.ps1
