@@ -294,6 +294,14 @@ refreshenv
 md "C:\generic-worker"
 md "C:\worker-runner"
 
+# Give these directories their own permissions instead of inheriting those of
+# C:\. generic-worker and worker-runner run from them as LocalSystem, so only
+# SYSTEM (S-1-5-18) and Administrators (S-1-5-32-544) may change them. Users
+# (S-1-5-32-545) can read and execute C:\generic-worker, since generic-worker
+# runs some of its own subcommands as the task user.
+Run-Executable "icacls" @("C:\generic-worker", "/inheritance:r", "/grant:r", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F", "*S-1-5-32-545:(OI)(CI)RX")
+Run-Executable "icacls" @("C:\worker-runner", "/inheritance:r", "/grant:r", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F")
+
 # build generic-worker/livelog/start-worker/taskcluster-proxy from ${TASKCLUSTER_REF} commit / branch / tag etc
 Invoke-WithRetry { Run-Executable "git" @("clone", $TASKCLUSTER_REPO) }
 Set-Location taskcluster
