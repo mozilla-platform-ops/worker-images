@@ -101,6 +101,7 @@ foreach ($script in 'OS-deploy.ps1', 'Get-Bootstrap.ps1', 'bootstrap.ps1', 'Writ
 
     $worker_pool_id = 'win11-64-24h2-hw'
     $worker_images_revision = 'a' * 40
+    $src_Branch = 'relops-2699-alpha-gw-from-master'
     $hash = 'b' * 40
     $downloads = [Collections.Generic.List[string]]::new()
     $reports = [Collections.Generic.List[string]]::new()
@@ -153,6 +154,9 @@ foreach ($script in 'OS-deploy.ps1', 'Get-Bootstrap.ps1', 'bootstrap.ps1', 'Writ
         $result = $reports[0] | ConvertFrom-Json
         if ($result.status -ne 'passed' -or $result.junit -isnot [string] -or $result.junit -cne $junit) {
             throw 'The collector must receive plain JUnit text in the JSON report.'
+        }
+        if ($result.ronin_branch -cne $src_Branch -or $result.ronin -cne $hash) {
+            throw 'The collector must receive the configured Ronin branch and hash.'
         }
     }
     finally { [IO.File]::Delete($junitFile) }

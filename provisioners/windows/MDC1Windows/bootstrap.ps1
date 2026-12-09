@@ -1216,6 +1216,7 @@ function Invoke-DeploymentSmoke {
             deployment_id = $deployment.deployment_id
             pool = $worker_pool_id
             worker_images = $worker_images_revision
+            ronin_branch = $src_Branch
             ronin = $hash
             status = $status
             junit = $xml
