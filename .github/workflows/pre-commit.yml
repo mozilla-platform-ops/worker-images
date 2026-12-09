@@ -41,6 +41,9 @@ jobs:
       shell: pwsh
       run: ./ci/test-hw-deployment-timing.ps1
 
+    - name: Check hardware Pester reporting
+      run: python3 ci/test-hw-pester-report.py
+
     - name: Check WIM credential cleanup
       shell: pwsh
       run: ./ci/test-wim-secrets.ps1
