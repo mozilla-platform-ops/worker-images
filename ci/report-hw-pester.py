@@ -32,16 +32,28 @@ def get(path, token=None):
         return response.read()
 
 
+def status_label(status):
+    label = status.title()
+    if status in {"passed", "failed"}:
+        revision = os.environ.get("GITHUB_SHA", "main")
+        path = f"mozilla-platform-ops/worker-images/{revision}/ci/pester-status/{status}.svg"
+        return f"![{label}](https://raw.githubusercontent.com/{path})"
+    return f"**{label}**"
+
+
 def test_results(junit):
+    results = []
     for case in ET.fromstring(junit).iter("testcase"):
         name = html.escape(" ".join(case.get("name", "").split()))
         if case.find("failure") is not None or case.find("error") is not None:
-            result = "Failed"
+            status = "failed"
         elif case.find("skipped") is not None:
-            result = "Skipped"
+            status = "skipped"
         else:
-            result = "Passed"
-        yield f"- **{result}** · <code>{name}</code>"
+            status = "passed"
+        results.append((status != "failed", f"- {status_label(status)} · <code>{name}</code>"))
+    results.sort(key=lambda result: result[0])
+    return [line for _, line in results]
 
 
 def main():
@@ -69,8 +81,7 @@ def main():
         "status": "completed",
         "created": f">{since:%Y-%m-%dT%H:%M:%SZ}",
     })
-    rows = []
-    details = []
+    reports = []
     failures = 0
     seen = set()
     page = 1
@@ -106,31 +117,32 @@ def main():
                             (directory / name).write_bytes(archive.read(name))
                     branch = html.escape(report.get("ronin_branch") or "unknown branch")
                     revision = html.escape(report["ronin"])
-                    details.append(f"### {pool} · {deployment}\n\nRonin <code>{branch}</code> @ <code>{revision}</code>")
-                    results = list(test_results(archive.read("junit.xml"))) if "junit.xml" in archive.namelist() else []
-                    details.append("\n".join(results) or "No individual test results recorded.")
+                    results = test_results(archive.read("junit.xml")) if "junit.xml" in archive.namelist() else []
+                    details = "\n".join(results) or "No individual test results recorded."
+                    heading = f"### {pool} · {deployment}\n\nRonin <code>{branch}</code> @ <code>{revision}</code>"
                     seen.add(deployment)
                     if status == "failed":
                         failures += 1
                     url = f"https://github.com/{COLLECTOR}/actions/runs/{run_id}"
-                    rows.append(f"| {deployment} | {pool} | {status} | [Run]({url}) |")
+                    row = f"| {deployment} | {pool} | {status_label(status)} | [Run]({url}) |"
+                    reports.append((status != "failed", row, f"{heading}\n\n{details}"))
         if len(runs) < 100:
             break
         page += 1
 
+    reports.sort(key=lambda report: report[0])
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
         heading = "Windows hardware Pester report" if selected_run else "Windows hardware Pester reports in the last 24 hours"
         summary.write(f"## {heading}\n\n")
-        if rows:
+        if reports:
             summary.write("| Deployment | Pool | Outcome | Collector |\n| --- | --- | --- | --- |\n")
-            summary.write("\n".join(rows) + "\n")
+            summary.write("\n".join(row for _, row, _ in reports) + "\n")
+            summary.write("\n## Test results\n\n")
+            summary.write("\n\n".join(details for _, _, details in reports) + "\n")
         else:
             summary.write("No reports found.\n")
-        if details:
-            summary.write("\n## Test results\n\n")
-            summary.write("\n\n".join(details) + "\n")
 
-    if selected_run and not rows:
+    if selected_run and not reports:
         raise SystemExit(f"Collector run {collector_run_id} has no Pester report artifact.")
     if failures:
         raise SystemExit(f"Pester tests failed in {failures} deployment(s).")
