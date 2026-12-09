@@ -35,6 +35,19 @@ def main():
     if not token:
         raise SystemExit("HW_PESTER_COLLECTOR_READ_TOKEN is required to download artifacts.")
 
+    collector_run_id = os.environ.get("COLLECTOR_RUN_ID", "")
+    selected_run = None
+    if collector_run_id:
+        if not re.fullmatch(r"[1-9][0-9]{0,19}", collector_run_id):
+            raise SystemExit("Invalid collector run ID.")
+        selected_run = json.loads(get(f"/runs/{collector_run_id}", token))
+        if (
+            selected_run["path"] != ".github/workflows/collect.yml"
+            or selected_run["head_branch"] != "main"
+            or selected_run["event"] != "workflow_dispatch"
+        ):
+            raise SystemExit("Expected a dispatch of the collector workflow on main.")
+
     since = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=1)
     query = urllib.parse.urlencode({
         "branch": "main",
@@ -47,7 +60,7 @@ def main():
     seen = set()
     page = 1
     while True:
-        runs = json.loads(
+        runs = [selected_run] if selected_run else json.loads(
             get(f"/workflows/collect.yml/runs?{query}&per_page=100&page={page}", token)
         )["workflow_runs"]
         for run in runs:
@@ -86,13 +99,16 @@ def main():
         page += 1
 
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-        summary.write("## Windows hardware Pester reports in the last 24 hours\n\n")
+        heading = "Windows hardware Pester report" if selected_run else "Windows hardware Pester reports in the last 24 hours"
+        summary.write(f"## {heading}\n\n")
         if rows:
             summary.write("| Deployment | Pool | Outcome | Collector |\n| --- | --- | --- | --- |\n")
             summary.write("\n".join(rows) + "\n")
         else:
             summary.write("No reports found.\n")
 
+    if selected_run and not rows:
+        raise SystemExit(f"Collector run {collector_run_id} has no Pester report artifact.")
     if failures:
         raise SystemExit(f"Pester tests failed in {failures} deployment(s).")
 

@@ -2,6 +2,11 @@ name: Windows hardware Pester report
 
 on:
   workflow_dispatch:
+    inputs:
+      collector_run_id:
+        description: Collector workflow run ID (leave blank for the 24-hour report)
+        type: string
+        required: false
   schedule:
     - cron: '23 * * * *'
 
@@ -17,6 +22,7 @@ jobs:
           persist-credentials: false
       - name: Collect reports
         env:
+          COLLECTOR_RUN_ID: ${{ inputs.collector_run_id }}
           COLLECTOR_READ_TOKEN: ${{ secrets.HW_PESTER_COLLECTOR_READ_TOKEN }}
         run: python3 ci/report-hw-pester.py
       - name: Save collected reports
