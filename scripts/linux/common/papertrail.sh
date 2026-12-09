@@ -25,6 +25,10 @@ function retry {
   set -e
 }
 
+# rsyslog's TLS netstream driver (gtls) ships separately from rsyslog
+retry apt-get update
+retry apt-get install -y rsyslog-gnutls
+
 # Get recent CA bundle for papertrail
 retry curl -s -o /etc/papertrail-bundle.pem https://papertrailapp.com/tools/papertrail-bundle.pem
 md5=`md5sum /etc/papertrail-bundle.pem | awk '{ print $1 }'`
@@ -51,5 +55,10 @@ cat << EOF > /etc/rsyslog.d/00-taskcluster.conf
 \$ActionQueueSaveOnShutdown on
 \$ActionQueueTimeoutEnqueue 10
 \$ActionQueueDiscardSeverity 0
-*.info @logs2.papertrailapp.com:22395
+*.info @@logs2.papertrailapp.com:22395
 EOF
+
+# Ubuntu's AppArmor profile for rsyslogd doesn't allow reading the CA bundle
+# from /etc, which breaks TLS; the profile includes rsyslog.d/ for local rules
+mkdir -p /etc/apparmor.d/rsyslog.d
+echo '/etc/papertrail-bundle.pem r,' > /etc/apparmor.d/rsyslog.d/papertrail
