@@ -13,6 +13,8 @@ from unittest.mock import Mock, patch
 main = runpy.run_path(str(Path(__file__).with_name("report-hw-pester.py")))["main"]
 deployment = "fc1de714-25b0-4ff0-b18c-5d6bf4c87a13"
 pool = "win11-64-24h2-hw-alpha"
+ronin_branch = "relops-2699-alpha-gw-from-master"
+ronin_hash = "dd99586f"
 
 for status, run_id in (("passed", ""), ("failed", ""), ("failed", "1"), ("timeout", ""), ("error", "")):
     data = io.BytesIO()
@@ -20,10 +22,17 @@ for status, run_id in (("passed", ""), ("failed", ""), ("failed", "1"), ("timeou
         archive.writestr("result.json", json.dumps({
             "deployment_id": deployment,
             "pool": pool,
+            "ronin_branch": ronin_branch if status != "timeout" else "",
+            "ronin": ronin_hash,
             "status": status,
         }))
         if status in {"passed", "failed"}:
-            archive.writestr("junit.xml", "<testsuite/>")
+            result = "<failure/>" if status == "failed" else ""
+            archive.writestr(
+                "junit.xml",
+                f'<testsuite><testcase name="runner &lt; ready">{result}</testcase>'
+                '<testcase name="driver"><skipped/></testcase></testsuite>',
+            )
     run = {"id": 1, "path": ".github/workflows/collect.yml", "head_branch": "main", "event": "workflow_dispatch"}
     get = Mock(side_effect=[
         json.dumps(run if run_id else {"workflow_runs": [run]}).encode(),
@@ -42,7 +51,16 @@ for status, run_id in (("passed", ""), ("failed", ""), ("failed", "1"), ("timeou
         if run_id:
             get.assert_any_call("/runs/1", "fixture")
             assert get.call_count == 3, "The hook should only fetch the selected run and artifact"
-        assert f"| {deployment} | {pool} | {status} |" in Path("summary.md").read_text()
+        summary = Path("summary.md").read_text()
+        assert f"| {deployment} | {pool} | {status} |" in summary
+        assert summary.index("## Test results") > summary.index("| Outcome |")
+        branch = "unknown branch" if status == "timeout" else ronin_branch
+        assert f"Ronin <code>{branch}</code> @ <code>{ronin_hash}</code>" in summary
+        if status in {"passed", "failed"}:
+            assert f"**{status.title()}** · <code>runner &lt; ready</code>" in summary
+            assert "**Skipped** · <code>driver</code>" in summary
+        else:
+            assert "No individual test results recorded." in summary
         report = Path("hw-pester-reports") / deployment
         assert (report / "result.json").is_file()
         assert (report / "junit.xml").is_file() == (status in {"passed", "failed"})
