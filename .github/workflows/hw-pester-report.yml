@@ -1,27 +1,9 @@
 name: Windows hardware Pester report
-run-name: >-
-  ${{ inputs.worker_pool && inputs.ronin_branch && inputs.ronin_hash &&
-    format('{0} | Ronin {1} @ {2}', inputs.worker_pool, inputs.ronin_branch, inputs.ronin_hash) ||
-    'Windows hardware Pester report' }}
+run-name: Intentional Pester failure reporting check
 
 on:
-  workflow_dispatch:
-    inputs:
-      collector_run_id:
-        description: Collector workflow run ID (leave blank for the 24-hour report)
-        type: string
-        required: false
-      worker_pool:
-        description: Worker pool for the run title
-        type: string
-      ronin_branch:
-        description: Ronin branch for the run title
-        type: string
-      ronin_hash:
-        description: Ronin hash for the run title
-        type: string
-  schedule:
-    - cron: '23 * * * *'
+  push:
+    branches: [hw-pester-intentional-failure]
 
 permissions:
   contents: read
@@ -35,9 +17,8 @@ jobs:
           persist-credentials: false
       - name: Collect reports
         env:
-          COLLECTOR_RUN_ID: ${{ inputs.collector_run_id }}
-          COLLECTOR_READ_TOKEN: ${{ secrets.HW_PESTER_COLLECTOR_READ_TOKEN }}
-        run: python3 ci/report-hw-pester.py
+          COLLECTOR_READ_TOKEN: fixture
+        run: python3 ci/replay-intentional-pester-failure.py
       - name: Save collected reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
