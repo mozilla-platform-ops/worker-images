@@ -1,12 +1,14 @@
 """Publish a rolling summary of recent Pester reports from the public collector."""
 
 import datetime
+import html
 import io
 import json
 import os
 import re
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 from uuid import UUID
@@ -28,6 +30,18 @@ def get(path, token=None):
         request.add_unredirected_header("Authorization", f"Bearer {token}")
     with urllib.request.urlopen(request, timeout=30) as response:
         return response.read()
+
+
+def test_results(junit):
+    for case in ET.fromstring(junit).iter("testcase"):
+        name = html.escape(" ".join(case.get("name", "").split()))
+        if case.find("failure") is not None or case.find("error") is not None:
+            result = "Failed"
+        elif case.find("skipped") is not None:
+            result = "Skipped"
+        else:
+            result = "Passed"
+        yield f"- **{result}** · <code>{name}</code>"
 
 
 def main():
@@ -56,6 +70,7 @@ def main():
         "created": f">{since:%Y-%m-%dT%H:%M:%SZ}",
     })
     rows = []
+    details = []
     failures = 0
     seen = set()
     page = 1
@@ -89,6 +104,11 @@ def main():
                     for name in ("result.json", "junit.xml"):
                         if name in archive.namelist():
                             (directory / name).write_bytes(archive.read(name))
+                    branch = html.escape(report.get("ronin_branch") or "unknown branch")
+                    revision = html.escape(report["ronin"])
+                    details.append(f"### {pool} · {deployment}\n\nRonin <code>{branch}</code> @ <code>{revision}</code>")
+                    results = list(test_results(archive.read("junit.xml"))) if "junit.xml" in archive.namelist() else []
+                    details.append("\n".join(results) or "No individual test results recorded.")
                     seen.add(deployment)
                     if status == "failed":
                         failures += 1
@@ -106,6 +126,9 @@ def main():
             summary.write("\n".join(rows) + "\n")
         else:
             summary.write("No reports found.\n")
+        if details:
+            summary.write("\n## Test results\n\n")
+            summary.write("\n\n".join(details) + "\n")
 
     if selected_run and not rows:
         raise SystemExit(f"Collector run {collector_run_id} has no Pester report artifact.")

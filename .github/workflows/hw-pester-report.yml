@@ -1,4 +1,8 @@
 name: Windows hardware Pester report
+run-name: >-
+  ${{ inputs.worker_pool && inputs.ronin_branch && inputs.ronin_hash &&
+    format('{0} | Ronin {1} @ {2}', inputs.worker_pool, inputs.ronin_branch, inputs.ronin_hash) ||
+    'Windows hardware Pester report' }}
 
 on:
   workflow_dispatch:
@@ -7,6 +11,15 @@ on:
         description: Collector workflow run ID (leave blank for the 24-hour report)
         type: string
         required: false
+      worker_pool:
+        description: Worker pool for the run title
+        type: string
+      ronin_branch:
+        description: Ronin branch for the run title
+        type: string
+      ronin_hash:
+        description: Ronin hash for the run title
+        type: string
   schedule:
     - cron: '23 * * * *'
 
