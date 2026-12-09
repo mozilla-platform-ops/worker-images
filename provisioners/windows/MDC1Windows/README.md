@@ -107,4 +107,5 @@ before the existing secret cleanup. The collector's
 Worker Images reads reports hourly and on demand with
 `HW_PESTER_COLLECTOR_READ_TOKEN`, which needs Actions read only on the
 collector. Each Worker Images run summarizes the preceding 24 hours and
-attaches the reports.
+attaches the reports. A failed Pester test fails the reporting run, and the
+report remains available as an artifact.

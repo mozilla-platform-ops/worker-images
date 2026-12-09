@@ -43,6 +43,7 @@ def main():
         "created": f">{since:%Y-%m-%dT%H:%M:%SZ}",
     })
     rows = []
+    failures = 0
     seen = set()
     page = 1
     while True:
@@ -76,6 +77,8 @@ def main():
                         if name in archive.namelist():
                             (directory / name).write_bytes(archive.read(name))
                     seen.add(deployment)
+                    if status == "failed":
+                        failures += 1
                     url = f"https://github.com/{COLLECTOR}/actions/runs/{run_id}"
                     rows.append(f"| {deployment} | {pool} | {status} | [Run]({url}) |")
         if len(runs) < 100:
@@ -89,6 +92,9 @@ def main():
             summary.write("\n".join(rows) + "\n")
         else:
             summary.write("No reports found.\n")
+
+    if failures:
+        raise SystemExit(f"Pester tests failed in {failures} deployment(s).")
 
 
 if __name__ == "__main__":
