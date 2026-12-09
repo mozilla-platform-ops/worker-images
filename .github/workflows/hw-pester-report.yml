@@ -1,9 +1,8 @@
 name: Windows hardware Pester report
 
 on:
-  workflow_dispatch:
-  schedule:
-    - cron: '23 * * * *'
+  push:
+    branches: [hw-pester-report-verification]
 
 permissions:
   contents: read
