@@ -30,7 +30,7 @@ $deployRoot = Join-Path $root 'provisioners/windows/MDC1Windows'
     }
 }
 $deploy = Read-Ast (Join-Path $deployRoot 'OS-deploy.ps1')
-foreach ($name in 'Get-DeploymentPool', 'Read-DeploymentSecrets', 'Update-GetBoot') {
+foreach ($name in 'Get-DeploymentPool', 'Read-DeploymentSecrets', 'Stage-SmokeCredential', 'Update-GetBoot') {
     $definition = $deploy.Find({
         param($node)
         $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
@@ -113,6 +113,11 @@ function Test-DeployMode {
     $secret_date = $pool.secret_date
     Update-GetBoot -revision ('a' * 40) 6>$null | Out-Null
     $rendered = [scriptblock]::Create($script:rendered).Ast
+    $credentialId = $rendered.EndBlock.Statements | Where-Object {
+        $_ -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+        $_.Left.Extent.Text -eq '$smokeCredentialId'
+    }
+    if ($credentialId.Right.Expression.Value) { throw 'The launcher must omit the credential ID when no token was staged.' }
     $reason = $rendered.EndBlock.Statements | Where-Object {
         $_ -is [System.Management.Automation.Language.AssignmentStatementAst] -and
         $_.Left.Extent.Text -eq '$bootstrapSkipReason'
@@ -159,6 +164,29 @@ Test-DeployMode 't-nuc12-002' 'unrelated_key: test-only-value' 'test-token' 'win
     "Deployment secrets 'win11-64-24h2-hw-ref-alpha-02-24-2026.yaml' are missing or invalid. Restore the file with win_adminpw before redeploying."
 Test-DeployMode 't-nuc12-002' 'win_adminpw: test-only-password' '' 'win11-64-24h2-hw-ref' `
     'The deployment share is missing a usable pat.txt. Restore it before redeploying.'
+
+& {
+    $deploymentId = [guid]::NewGuid()
+    $writes = [Collections.Generic.List[string]]::new()
+    function Test-Path { throw 'WinPE must not inspect the legacy Pester token file.' }
+    function Remove-Item { throw 'The legacy Pester token file is locked.' }
+    function Set-Content {
+        param($LiteralPath, $Value, $Encoding, [switch]$NoNewline, $ErrorAction)
+        $writes.Add($LiteralPath)
+        if ($failWrite) { throw 'The optional token file could not be written.' }
+    }
+    $failWrite = $true
+    $credentialId = Stage-SmokeCredential -Directory $PSScriptRoot -DeploymentId $deploymentId
+    if ($credentialId -or $writes.Count) { throw 'A node without smoke opted in must skip token staging.' }
+    $credentialId = Stage-SmokeCredential -Directory $PSScriptRoot -DeploymentId $deploymentId -Token 'fixture' 3>$null
+    if ($credentialId -or $writes.Count -ne 1) { throw 'A failed token write must let deployment proceed without a credential ID.' }
+    $failWrite = $false
+    $credentialId = Stage-SmokeCredential -Directory $PSScriptRoot -DeploymentId $deploymentId -Token 'fixture'
+    if ($credentialId -ne $deploymentId.ToString() -or
+        $writes[1] -ne (Join-Path $PSScriptRoot "GH_pester_token.$deploymentId.txt")) {
+        throw 'A successful stage must identify only the current deployment credential.'
+    }
+}
 
 $sysprep = Read-Ast (Join-Path $root 'provisioners/windows/win-hw-wim/scripts/sysprep-generalize.ps1')
 $assignment = $sysprep.Find({ param($node)
@@ -220,9 +248,11 @@ Check-Runner 'retry succeeds' inprogress '' 0 complete $true 1 1 $false
 $getBootstrap = Read-Ast (Join-Path $root 'provisioners/windows/MDC1Windows/Get-Bootstrap.ps1')
 $launch = $getBootstrap.FindAll({ param($node) $node -is [System.Management.Automation.Language.StatementAst] }, $true) | Where-Object {
     $_.Extent.Text.StartsWith('$bootstrapProcess =') -or
+    $_.Extent.Text.StartsWith('$bootstrapArguments =') -or
+    $_.Extent.Text.StartsWith('if ($smokeCredentialId -match') -or
     $_.Extent.Text.StartsWith('if ($bootstrapProcess.ExitCode')
 }
-if ($launch.Count -ne 2) { throw 'PsExec launch check not found.' }
+if ($launch.Count -ne 4) { throw 'PsExec launch check not found.' }
 $launchScript = [scriptblock]::Create(($launch.Extent.Text -join "`n"))
 function Start-Process {
     param($FilePath, [switch]$Wait, [switch]$PassThru, [switch]$NoNewWindow, $ArgumentList)
@@ -231,11 +261,14 @@ function Start-Process {
     if ($FilePath -ne 'D:\applications\psexec.exe' -or $ArgumentList -notcontains '-s' -or $ArgumentList -notcontains '-i') {
         throw 'PsExec launch context changed.'
     }
+    $index = [array]::IndexOf($ArgumentList, '-smoke_credential_id')
+    $script:passedCredentialId = if ($index -ge 0) { $ArgumentList[$index + 1] }
     if ($script:startFails) { throw 'PsExec could not start' }
     return [pscustomobject]@{ ExitCode = $script:processExit }
 }
 $local_bootstrap = 'C:\bootstrap\bootstrap.ps1'
 $worker_images_revision = 'a' * 40
+$smokeCredentialId = 'SmokeCredentialIdPlaceholder'
 foreach ($case in @(
     @{ code = 0; startFails = $false; fails = $false },
     @{ code = 5; startFails = $false; fails = $true },
@@ -245,7 +278,12 @@ foreach ($case in @(
     $failed = $false
     try { & $launchScript } catch { $failed = $true }
     if ($failed -ne $case.fails) { throw 'PsExec exit propagation failed.' }
+    if ($script:passedCredentialId) { throw 'PsExec must omit an unstaged credential ID.' }
 }
+$smokeCredentialId = [guid]::NewGuid().ToString()
+$script:processExit = 0; $script:startFails = $false
+& $launchScript
+if ($script:passedCredentialId -ne $smokeCredentialId) { throw 'PsExec lost the staged credential ID.' }
 
 $flow = $getBootstrap.EndBlock.Statements | Where-Object {
     $_ -is [System.Management.Automation.Language.TryStatementAst]

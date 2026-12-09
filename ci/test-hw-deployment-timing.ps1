@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $deployRoot = Join-Path (Split-Path -Parent $PSScriptRoot) 'provisioners/windows/MDC1Windows'
 $writer = Join-Path $deployRoot 'Write-DeploymentTiming.ps1'
-foreach ($script in 'OS-deploy.ps1', 'Get-Bootstrap.ps1', 'bootstrap.ps1', 'Write-DeploymentTiming.ps1', 'Get-DeploymentUtc.ps1') {
+foreach ($script in 'OS-deploy.ps1', 'Get-Bootstrap.ps1', 'bootstrap.ps1', 'Write-DeploymentTiming.ps1', 'Get-DeploymentUtc.ps1', 'Run-Smoke.ps1', 'WorkerStartup.Tests.ps1', 'WorkerConfiguration.Tests.ps1', 'HardwareReadiness.Tests.ps1') {
     $errors = $null
     [void][System.Management.Automation.Language.Parser]::ParseFile(
         (Join-Path $deployRoot $script), [ref]$null, [ref]$errors)
@@ -37,6 +37,7 @@ foreach ($script in 'OS-deploy.ps1', 'Get-Bootstrap.ps1', 'bootstrap.ps1', 'Writ
     function Set-ItemProperty { param($LiteralPath, $Name, $Value) $calls.Add("${Name}=$Value") }
     function Get-CimInstance { param($ClassName) [pscustomobject]@{ LastBootUpTime = $bootTime } }
     function Remove-ProvisioningSecrets { $calls.Add('cleanup') }
+    function Invoke-DeploymentSmoke { $calls.Add('pester') }
     function Write-BootstrapTiming { $calls.Add($args[0]) }
     function Write-Log {}
     function Start-Sleep { param($Seconds) $calls.Add("sleep=$Seconds") }
@@ -50,7 +51,7 @@ foreach ($script in 'OS-deploy.ps1', 'Get-Bootstrap.ps1', 'bootstrap.ps1', 'Writ
     $calls = [Collections.Generic.List[string]]::new()
     $maintenanceState = 'Ready'
     $failDispatch = $false
-    $expected = "first_worker_boot=$($bootTime.ToFileTimeUtc()),last_run_exit=2,cleanup,bootstrap_stage=complete,bootstrap_end,maintain_system,maintenance_task_dispatched"
+    $expected = "first_worker_boot=$($bootTime.ToFileTimeUtc()),last_run_exit=2,cleanup,bootstrap_end,pester,bootstrap_stage=complete,maintain_system,maintenance_task_dispatched"
     foreach ($suffix in '', '-ref', '-ref-alpha', '-relops1213', '-perf-debug', '-alpha') {
         $worker_pool_id = "win11-64-24h2-hw$suffix"
         $calls.Clear()
@@ -84,9 +85,86 @@ foreach ($script in 'OS-deploy.ps1', 'Get-Bootstrap.ps1', 'bootstrap.ps1', 'Writ
     $hasEarlyManifest = $false
     $calls.Clear()
     Complete-RoninBootstrap -PuppetExitCode 0 -StartMaintenance:(& $checkStartup)
-    if (($calls -join ',') -ne 'last_run_exit=0,cleanup,bootstrap_stage=complete,sleep=120,bootstrap_end,reboot') {
+    if (($calls -join ',') -ne 'last_run_exit=0,cleanup,sleep=120,bootstrap_end,pester,bootstrap_stage=complete,reboot') {
         throw "An older Ronin pin should keep the reboot path: $calls"
     }
+}
+
+& {
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+        (Join-Path $deployRoot 'bootstrap.ps1'), [ref]$null, [ref]$null)
+    $smoke = $ast.Find({
+        param($node)
+        $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Invoke-DeploymentSmoke'
+    }, $false)
+    . ([scriptblock]::Create($smoke.Extent.Text))
+
+    $worker_pool_id = 'win11-64-24h2-hw'
+    $worker_images_revision = 'a' * 40
+    $src_Branch = 'relops-2699-alpha-gw-from-master'
+    $hash = 'b' * 40
+    $downloads = [Collections.Generic.List[string]]::new()
+    $reports = [Collections.Generic.List[string]]::new()
+    $pool = @{ name = $worker_pool_id; nodes = @('nuc13-071'); node_options = @{} }
+    $inventory = @{ pools = @($pool); pester_suites = @{ 'smoke-win11-64-24h2-hw' = @('WorkerConfiguration.Tests.ps1') } }
+
+    function Get-ChildItem { [pscustomobject]@{ FullName = 'timeline.jsonl' } }
+    function Get-Content {
+        param($LiteralPath, $TotalCount, $Encoding, [switch]$Raw, $ErrorAction)
+        if ($LiteralPath -eq 'timeline.jsonl') {
+            '{"deployment_id":"fc1de714-25b0-4ff0-b18c-5d6bf4c87a13","node":"nuc13-071"}'
+        }
+    }
+    function ConvertFrom-Yaml { $inventory }
+    function Join-Path($Path, $ChildPath) {
+        if ($ChildPath -eq 'junit.xml') { return $junitFile }
+        "$Path/$ChildPath"
+    }
+    function Protect-PrivilegedDirectory {}
+    function Test-Path { $false }
+    function Write-BootstrapTiming {}
+    function Write-Warning {}
+    function Set-Content {
+        param($LiteralPath, $Value, $Encoding, $ErrorAction)
+        if ($LiteralPath -like '*/result.json') { $reports.Add($Value) }
+    }
+    function Invoke-WebRequest {
+        param($Uri, $OutFile, [switch]$UseBasicParsing, $TimeoutSec, $ErrorAction)
+        $downloads.Add(($Uri -split '/')[-1])
+    }
+    function Start-Process {
+        param($FilePath, $ArgumentList, $WorkingDirectory, [switch]$PassThru, $ErrorAction)
+        $process = [pscustomobject]@{ ExitCode = 0 }
+        $process | Add-Member -MemberType ScriptMethod -Name WaitForExit -Value { $true }
+        $process
+    }
+
+    Invoke-DeploymentSmoke
+    if ($downloads.Count) { throw 'A node without a suite must not run Pester.' }
+
+    $pool.node_options['nuc13-071'] = 'smoke-win11-64-24h2-hw'
+    $junitFile = [IO.Path]::GetTempFileName()
+    try {
+        $junit = '<testsuite><testcase name="fixture"/></testsuite>'
+        [IO.File]::WriteAllText($junitFile, $junit)
+        Invoke-DeploymentSmoke
+        if (($downloads -join ',') -cne 'Run-Smoke.ps1,WorkerConfiguration.Tests.ps1') {
+            throw "Unexpected smoke suite downloads: $downloads"
+        }
+        $result = $reports[0] | ConvertFrom-Json
+        if ($result.status -ne 'passed' -or $result.junit -isnot [string] -or $result.junit -cne $junit) {
+            throw 'The collector must receive plain JUnit text in the JSON report.'
+        }
+        if ($result.ronin_branch -cne $src_Branch -or $result.ronin -cne $hash) {
+            throw 'The collector must receive the configured Ronin branch and hash.'
+        }
+    }
+    finally { [IO.File]::Delete($junitFile) }
+
+    $downloads.Clear()
+    $inventory.pester_suites['smoke-win11-64-24h2-hw'] = @('../Other.Tests.ps1')
+    Invoke-DeploymentSmoke
+    if ($downloads.Count) { throw 'A test path outside the deployment directory must be rejected.' }
 }
 
 $deployAst = [System.Management.Automation.Language.Parser]::ParseFile(

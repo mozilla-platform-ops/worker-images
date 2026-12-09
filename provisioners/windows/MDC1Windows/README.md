@@ -32,8 +32,8 @@ files older than 30 days when it has verified UTC.
   `image_apply_end` is recorded at the first specialize command, so its
   duration includes the boot into specialize.
 - `bootstrap_launcher_start` covers the handoff to the bootstrap script.
-  `bootstrap_start` and `bootstrap_end` bracket the script through
-  completion, including Puppet and any wait before the reboot.
+  `bootstrap_start` and `bootstrap_end` cover Puppet, secret cleanup, and
+  any legacy boot wait. Post-bootstrap Pester and worker startup follow.
 
 Windows hardware pools with a Ronin pin that includes the early observability
 manifest start NSClient and NXLog before the full Puppet apply and start
@@ -67,3 +67,46 @@ and configures NXLog to read the entire active timeline from D: and forward
 each new line as a readable message. Durations and totals use minutes and
 seconds, for example `2m 08.4s`. The JSON keeps the original UTC timestamp
 and numeric seconds.
+
+## Post-deployment Pester smoke tests
+
+Set the hostname's value in its pool's `node_options` map to a suite name.
+Keep the hostname in the `nodes` list so PXE and pool audit tools can find it.
+Any Ronin-managed pool in this deployment inventory can use a suite.
+
+```yaml
+    nodes:
+      - nuc13-071
+    node_options:
+      nuc13-071: smoke-win11-64-24h2-hw
+```
+
+Define the suite at the bottom of `pools.yml`. Use unique `.Tests.ps1` filenames
+from the MDC1Windows directory. Bootstrap downloads the listed scripts from
+the Worker Images revision pinned by PXE.
+
+```yaml
+pester_suites:
+  smoke-win11-64-24h2-hw:
+    - WorkerStartup.Tests.ps1
+    - WorkerConfiguration.Tests.ps1
+    - HardwareReadiness.Tests.ps1
+```
+
+The smoke suite runs after Puppet, provisioning secret cleanup, and
+`bootstrap_end`, before bootstrap releases the maintenance task that starts
+`worker-runner`. Hardware checks cover the OS build, Intel graphics, physical
+IPv4 connectivity, fixed storage, and the performance power plan. The
+deployment ID identifies a local report under
+`D:\pester-reports`. Failures and timeouts are reported and the worker can
+start. The public report includes test names and verdicts. Raw diagnostics
+stay out of the report.
+
+For publishing, stage a fine-grained PAT with Actions write permission on
+`mozilla-platform-ops/hw-win-pester-collector` as
+`Z:\secrets\GH_pester_token.txt` on the deployment share. The file contains
+only the raw PAT on one plain-text line. WinPE stages it under a
+deployment-specific filename and passes its ID to bootstrap only after the
+write succeeds. Bootstrap reads that copy before the existing secret cleanup.
+Results remain local when the credential cannot be staged. The collector's
+`collect.yml` workflow must be available on its default branch.
