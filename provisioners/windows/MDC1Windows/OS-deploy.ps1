@@ -8,6 +8,8 @@ param(
 
 )
 $deployStartedUtc = [datetimeoffset]::UtcNow
+$deploymentId = [guid]::NewGuid()
+$smokeCredentialId = ''
 $deployTimer = [Diagnostics.Stopwatch]::StartNew()
 $timingDirectory = 'D:\deployment-timing'
 $timingScript = 'D:\deployment-timing\Write-DeploymentTiming.ps1'
@@ -443,6 +445,7 @@ function Update-GetBoot {
         $fleetbenchDeployment = if ($pool.Contains('fleetbench_on_deploy')) { [guid]::NewGuid().ToString() } else { '' }
         $replacements = @(
             @{ OldString = "FleetbenchDeploymentPlaceholder"; NewString = $fleetbenchDeployment },
+            @{ OldString = "SmokeCredentialIdPlaceholder"; NewString = $smokeCredentialId },
             @{ OldString = "WorkerPoolId"; NewString = $WorkerPool },
             @{ OldString = "1Role"; NewString = $role },
             @{ OldString = "SRCOrganisation"; NewString = $src_Organisation },
@@ -925,6 +928,18 @@ function Read-DeploymentSecrets {
     }
 }
 
+function Stage-SmokeCredential {
+    param([string]$Directory, [guid]$DeploymentId, [string]$Token)
+
+    if (-not $Token) { return }
+    try {
+        $path = Join-Path $Directory "GH_pester_token.$DeploymentId.txt" -ErrorAction Stop
+        Set-Content -LiteralPath $path -Value $Token -Encoding ASCII -NoNewline -ErrorAction Stop
+        return $DeploymentId.ToString()
+    }
+    catch { Write-Warning 'Smoke report credential could not be staged. Results will stay on the worker.' }
+}
+
 ## Get node name
 Set-Location X:\working -ErrorAction Stop
 Import-Module "X:\Windows\System32\WindowsPowerShell\v1.0\Modules\DnsClient" -ErrorAction Stop
@@ -1152,7 +1167,7 @@ try {
     if ($timingParseErrors.Count) { throw ($timingParseErrors[0].Message) }
     Copy-Item -LiteralPath $download -Destination $timingScript -Force -ErrorAction Stop
 
-    & $timingScript -Event os_deploy_start -Timestamp $deployStartedUtc -DeploymentId ([guid]::NewGuid()) -Node $shortname -Pool $WorkerPool -Image $neededImage -ClockPhase winpe -ClockVerified $clockVerified
+    & $timingScript -Event os_deploy_start -Timestamp $deployStartedUtc -DeploymentId $deploymentId -Node $shortname -Pool $WorkerPool -Image $neededImage -ClockPhase winpe -ClockVerified $clockVerified
     foreach ($pending in $pendingFunctionTimings) {
         $timing = $pending.Timing
         $timing.Timestamp = $deployStartedUtc + $pending.Elapsed
@@ -1254,13 +1269,7 @@ try {
         New-Item -ItemType Directory -Path $secret_dir -Force -ErrorAction Stop | Out-Null
         [IO.File]::WriteAllText($secret_file, $deploymentSecrets.Yaml)
         Set-Content -LiteralPath $PATsecret_file -Value $workerImagesPAT -Encoding ASCII -NoNewline -ErrorAction Stop
-        $collectorTokenPath = Join-Path $secret_dir 'GH_pester_token.txt'
-        if (Test-Path -LiteralPath $collectorTokenPath) {
-            Remove-Item -LiteralPath $collectorTokenPath -Force -ErrorAction Stop
-        }
-        if ($pesterCollectorPAT) {
-            Set-Content -LiteralPath $collectorTokenPath -Value $pesterCollectorPAT -Encoding ASCII -NoNewline -ErrorAction Stop
-        }
+        $smokeCredentialId = Stage-SmokeCredential -Directory $secret_dir -DeploymentId $deploymentId -Token $pesterCollectorPAT
         $adminPassword = $deploymentSecrets.AdminPassword
     }
 }

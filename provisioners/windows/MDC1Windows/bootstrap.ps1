@@ -10,7 +10,8 @@ param(
     [string] $git_version,
     [string] $openvox_version,
     [string] $worker_images_revision,
-    [string] $image_provisioner = 'MDC1Windows'
+    [string] $image_provisioner = 'MDC1Windows',
+    [guid] $smoke_credential_id = [guid]::Empty
 )
 
 $bootstrapStartedUtc = [datetimeoffset]::UtcNow
@@ -1265,8 +1266,8 @@ function Complete-RoninBootstrap {
         Write-Log -Message "Puppet apply succeeded (exit $PuppetExitCode)." -severity 'DEBUG'
         Set-ItemProperty -LiteralPath $ronnin_key -Name last_run_exit -Value $PuppetExitCode -ErrorAction Stop
         $collectorToken = $null
-        $collectorTokenPath = 'D:\secrets\GH_pester_token.txt'
-        if ([IO.File]::Exists($collectorTokenPath)) {
+        if ($smoke_credential_id -and $smoke_credential_id -ne [guid]::Empty) {
+            $collectorTokenPath = "D:\secrets\GH_pester_token.$smoke_credential_id.txt"
             try { $collectorToken = [IO.File]::ReadAllText($collectorTokenPath).Trim() }
             catch { Write-Warning 'The staged Pester collector credential could not be read.' }
         }

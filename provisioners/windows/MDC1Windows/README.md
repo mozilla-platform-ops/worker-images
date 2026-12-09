@@ -105,6 +105,8 @@ stay out of the report.
 For publishing, stage a fine-grained PAT with Actions write permission on
 `mozilla-platform-ops/hw-win-pester-collector` as
 `Z:\secrets\GH_pester_token.txt` on the deployment share. The file contains
-only the raw PAT on one plain-text line. Bootstrap reads the staged copy
-before the existing secret cleanup. The collector's
+only the raw PAT on one plain-text line. WinPE stages it under a
+deployment-specific filename and passes its ID to bootstrap only after the
+write succeeds. Bootstrap reads that copy before the existing secret cleanup.
+Results remain local when the credential cannot be staged. The collector's
 `collect.yml` workflow must be available on its default branch.
