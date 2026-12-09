@@ -32,8 +32,8 @@ files older than 30 days when it has verified UTC.
   `image_apply_end` is recorded at the first specialize command, so its
   duration includes the boot into specialize.
 - `bootstrap_launcher_start` covers the handoff to the bootstrap script.
-  `bootstrap_start` and `bootstrap_end` bracket the script through
-  completion, including Puppet and any wait before the reboot.
+  `bootstrap_start` and `bootstrap_end` cover Puppet, secret cleanup, and
+  any legacy boot wait. Post-bootstrap Pester and worker startup follow.
 
 Windows hardware pools with a Ronin pin that includes the early observability
 manifest start NSClient and NXLog before the full Puppet apply and start
@@ -90,10 +90,14 @@ pester_suites:
   smoke-win11-64-24h2-hw:
     - WorkerStartup.Tests.ps1
     - WorkerConfiguration.Tests.ps1
+    - HardwareReadiness.Tests.ps1
 ```
 
-Bootstrap runs the smoke suite after a successful Puppet apply and before
-handing off to maintenance. The deployment ID identifies a local report under
+The smoke suite runs after Puppet, provisioning secret cleanup, and
+`bootstrap_end`, before bootstrap releases the maintenance task that starts
+`worker-runner`. Hardware checks cover the OS build, Intel graphics, physical
+IPv4 connectivity, fixed storage, and the performance power plan. The
+deployment ID identifies a local report under
 `D:\pester-reports`. Failures and timeouts are reported and the worker can
 start. The public report includes test names and verdicts. Raw diagnostics
 stay out of the report.

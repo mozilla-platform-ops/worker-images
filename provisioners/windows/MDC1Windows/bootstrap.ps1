@@ -1191,7 +1191,7 @@ function Invoke-DeploymentSmoke {
         Protect-PrivilegedDirectory -Path $reportDir
         $report = Join-Path $reportDir 'result.json'
         if (Test-Path -LiteralPath $report) { return }
-        Write-BootstrapTiming pester_start bootstrap_start ([datetimeoffset]::UtcNow)
+        Write-BootstrapTiming pester_start bootstrap_end ([datetimeoffset]::UtcNow)
         $status = 'error'
         $xml = ''
         try {
@@ -1271,11 +1271,13 @@ function Complete-RoninBootstrap {
             catch { Write-Warning 'The staged Pester collector credential could not be read.' }
         }
         Remove-ProvisioningSecrets
+        if (-not $startMaintenance -and $PuppetExitCode -eq 0) { Start-Sleep -Seconds 120 }
+        Write-BootstrapTiming bootstrap_end bootstrap_start ([datetimeoffset]::UtcNow) $bootstrapTimer.Elapsed.TotalSeconds
+
+        # Ronin's maintenance task can start the worker as soon as it sees complete.
         Invoke-DeploymentSmoke -CollectorToken $collectorToken
         Remove-Variable collectorToken
         Set-ItemProperty -LiteralPath $ronnin_key -Name bootstrap_stage -Value 'complete' -ErrorAction Stop
-        if (-not $startMaintenance -and $PuppetExitCode -eq 0) { Start-Sleep -Seconds 120 }
-        Write-BootstrapTiming bootstrap_end bootstrap_start ([datetimeoffset]::UtcNow) $bootstrapTimer.Elapsed.TotalSeconds
 
         if ($startMaintenance) {
             try {

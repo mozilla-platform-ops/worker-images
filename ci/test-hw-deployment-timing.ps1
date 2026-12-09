@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $deployRoot = Join-Path (Split-Path -Parent $PSScriptRoot) 'provisioners/windows/MDC1Windows'
 $writer = Join-Path $deployRoot 'Write-DeploymentTiming.ps1'
-foreach ($script in 'OS-deploy.ps1', 'Get-Bootstrap.ps1', 'bootstrap.ps1', 'Write-DeploymentTiming.ps1', 'Get-DeploymentUtc.ps1', 'Run-Smoke.ps1', 'WorkerStartup.Tests.ps1', 'WorkerConfiguration.Tests.ps1') {
+foreach ($script in 'OS-deploy.ps1', 'Get-Bootstrap.ps1', 'bootstrap.ps1', 'Write-DeploymentTiming.ps1', 'Get-DeploymentUtc.ps1', 'Run-Smoke.ps1', 'WorkerStartup.Tests.ps1', 'WorkerConfiguration.Tests.ps1', 'HardwareReadiness.Tests.ps1') {
     $errors = $null
     [void][System.Management.Automation.Language.Parser]::ParseFile(
         (Join-Path $deployRoot $script), [ref]$null, [ref]$errors)
@@ -51,7 +51,7 @@ foreach ($script in 'OS-deploy.ps1', 'Get-Bootstrap.ps1', 'bootstrap.ps1', 'Writ
     $calls = [Collections.Generic.List[string]]::new()
     $maintenanceState = 'Ready'
     $failDispatch = $false
-    $expected = "first_worker_boot=$($bootTime.ToFileTimeUtc()),last_run_exit=2,cleanup,pester,bootstrap_stage=complete,bootstrap_end,maintain_system,maintenance_task_dispatched"
+    $expected = "first_worker_boot=$($bootTime.ToFileTimeUtc()),last_run_exit=2,cleanup,bootstrap_end,pester,bootstrap_stage=complete,maintain_system,maintenance_task_dispatched"
     foreach ($suffix in '', '-ref', '-ref-alpha', '-relops1213', '-perf-debug', '-alpha') {
         $worker_pool_id = "win11-64-24h2-hw$suffix"
         $calls.Clear()
@@ -85,7 +85,7 @@ foreach ($script in 'OS-deploy.ps1', 'Get-Bootstrap.ps1', 'bootstrap.ps1', 'Writ
     $hasEarlyManifest = $false
     $calls.Clear()
     Complete-RoninBootstrap -PuppetExitCode 0 -StartMaintenance:(& $checkStartup)
-    if (($calls -join ',') -ne 'last_run_exit=0,cleanup,pester,bootstrap_stage=complete,sleep=120,bootstrap_end,reboot') {
+    if (($calls -join ',') -ne 'last_run_exit=0,cleanup,sleep=120,bootstrap_end,pester,bootstrap_stage=complete,reboot') {
         throw "An older Ronin pin should keep the reboot path: $calls"
     }
 }
