@@ -24,7 +24,7 @@ vm:
     sourceOrganization: mozilla-platform-ops
     sourceRepository: ronin_puppet
     sourceBranch: "master"
-    deploymentId: "016f74cfbb8b6364c987fded10a1a4b44af4801f"
+    deploymentId: "a73f8810ad7686446106e243533938daa63d9db5"
     managed_by: packer
 tests:
   - microsoft_binscope.tests.ps1

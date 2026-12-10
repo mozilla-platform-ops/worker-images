@@ -19,7 +19,7 @@ vm:
     sourceRepository: ronin_puppet
     sourceBranch: master
     managed_by: packer
-    deploymentId: "f9f077003ca091a24737217f57990e54adf640fd"
+    deploymentId: "a73f8810ad7686446106e243533938daa63d9db5"
 images:
   production:
     - win10-64-2009
