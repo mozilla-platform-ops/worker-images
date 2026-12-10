@@ -24,8 +24,8 @@ vm:
     worker_pool_id: win11-a64-25h2-tester-alpha
     sourceOrganization: mozilla-platform-ops
     sourceRepository: ronin_puppet
-    sourceBranch: "relops-2699-tc-118.1.0"
-    deploymentId: "4c42ee7ac45a954ca5113f6faa6ef5701fe0781c"
+    sourceBranch: "master"
+    deploymentId: "016f74cfbb8b6364c987fded10a1a4b44af4801f"
     managed_by: packer
 tests:
   - error_reporting.tests.ps1
