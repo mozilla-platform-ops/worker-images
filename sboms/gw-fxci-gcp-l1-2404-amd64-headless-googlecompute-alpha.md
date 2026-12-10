@@ -3,7 +3,7 @@
 ## Build provenance
 
 - Image name: gw-fxci-gcp-l1-2404-amd64-headless-googlecompute-alpha
-- Taskcluster version: 118.0.0
+- Taskcluster version: 118.1.0
 - Taskcluster ref: unknown
 - Architecture: AMD64
 - Source image family: ubuntu-2404-lts-amd64
@@ -20,20 +20,20 @@
 
 | Name | Version |
 | --- | --- |
-| generic-worker | generic-worker (multiuser engine) 118.0.0 [ revision: https://github.com/taskcluster/taskcluster/commits/dabda29f7bf4ce5482f3176a371b571373abcb9a ] |
-| start-worker | start-worker 118.0.0 |
-| livelog | livelog 118.0.0 |
-| taskcluster-proxy | Taskcluster proxy 118.0.0 (git revision dabda29f7bf4ce5482f3176a371b571373abcb9a) |
+| generic-worker | generic-worker (multiuser engine) 118.1.0 [ revision: https://github.com/taskcluster/taskcluster/commits/bca858477a71f1ae35a3ef6d44f10836ec23cd51 ] |
+| start-worker | start-worker 118.1.0 |
+| livelog | livelog 118.1.0 |
+| taskcluster-proxy | Taskcluster proxy 118.1.0 (git revision bca858477a71f1ae35a3ef6d44f10836ec23cd51) |
 
 ## Preloaded caches
 
 | Type | Cache | Source |
 | --- | --- | --- |
-| Gecko Git | gecko-level-1-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@232ab7b40b245b1db6cf76f62000cb8e772a3444 |
-| Gecko Git | gecko-level-3-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@232ab7b40b245b1db6cf76f62000cb8e772a3444 |
-| Gecko Git | gecko-level-1-checkouts-git-shallow-v1 | mozilla-firefox/firefox@232ab7b40b245b1db6cf76f62000cb8e772a3444 |
-| Docker image | docker-image-static-analysis-build | [Jc0dkMb6Q8GvngO_X0BNag](https://firefox-ci-tc.services.mozilla.com/tasks/Jc0dkMb6Q8GvngO_X0BNag) |
+| Gecko Git | gecko-level-1-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@0f766e7078e80150b1e1cd0b7e7314e05c31eccc |
+| Gecko Git | gecko-level-3-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@0f766e7078e80150b1e1cd0b7e7314e05c31eccc |
+| Gecko Git | gecko-level-1-checkouts-git-shallow-v1 | mozilla-firefox/firefox@0f766e7078e80150b1e1cd0b7e7314e05c31eccc |
 | Docker image | docker-image-lint | [SlKoftBjQNaBN4tq6BbOvA](https://firefox-ci-tc.services.mozilla.com/tasks/SlKoftBjQNaBN4tq6BbOvA) |
+| Docker image | docker-image-static-analysis-build | [Jc0dkMb6Q8GvngO_X0BNag](https://firefox-ci-tc.services.mozilla.com/tasks/Jc0dkMb6Q8GvngO_X0BNag) |
 
 ## Python packages
 
@@ -166,14 +166,14 @@
 | catatonit | 0.1.7-1 | amd64 |
 | chrony | 4.5-1ubuntu4.2 | amd64 |
 | cloud-guest-utils | 0.33-1 | all |
-| cloud-init | 26.2-0ubuntu1~24.04.2 | all |
+| cloud-init | 26.2-0ubuntu1~24.04.3 | all |
 | cloud-initramfs-copymods | 0.49~24.04.1 | all |
 | cloud-initramfs-dyn-netconf | 0.49~24.04.1 | all |
 | command-not-found | 23.04.0 | all |
 | conmon | 2.1.10+ds1-1build2 | amd64 |
 | console-setup | 1.226ubuntu1.1 | all |
 | console-setup-linux | 1.226ubuntu1.1 | all |
-| containerd.io | 2.4.2-4~ubuntu.24.04~noble | amd64 |
+| containerd.io | 2.4.3-1~ubuntu.24.04~noble | amd64 |
 | containernetworking-plugins | 1.1.1+ds1-3ubuntu0.24.04.3 | amd64 |
 | coreutils | 9.4-3ubuntu6.3 | amd64 |
 | cpio | 2.15+dfsg-1ubuntu2.1 | amd64 |
@@ -194,12 +194,12 @@
 | cudnn9-cuda-12-9 | 9.10.1.4-1 | amd64 |
 | curl | 8.5.0-2ubuntu10.16 | amd64 |
 | dash | 0.5.12-6ubuntu5 | amd64 |
-| dbus | 1.14.10-4ubuntu4.1 | amd64 |
-| dbus-bin | 1.14.10-4ubuntu4.1 | amd64 |
-| dbus-daemon | 1.14.10-4ubuntu4.1 | amd64 |
-| dbus-session-bus-common | 1.14.10-4ubuntu4.1 | all |
-| dbus-system-bus-common | 1.14.10-4ubuntu4.1 | all |
-| dbus-user-session | 1.14.10-4ubuntu4.1 | amd64 |
+| dbus | 1.14.10-4ubuntu4.2 | amd64 |
+| dbus-bin | 1.14.10-4ubuntu4.2 | amd64 |
+| dbus-daemon | 1.14.10-4ubuntu4.2 | amd64 |
+| dbus-session-bus-common | 1.14.10-4ubuntu4.2 | all |
+| dbus-system-bus-common | 1.14.10-4ubuntu4.2 | all |
+| dbus-user-session | 1.14.10-4ubuntu4.2 | amd64 |
 | dconf-gsettings-backend:amd64 | 0.40.0-4ubuntu0.1 | amd64 |
 | dconf-service | 0.40.0-4ubuntu0.1 | amd64 |
 | debconf | 1.5.86ubuntu1 | all |
@@ -358,11 +358,11 @@
 | libbrotli1:amd64 | 1.1.0-2ubuntu0.1 | amd64 |
 | libbsd0:amd64 | 0.12.1-1build1.1 | amd64 |
 | libbz2-1.0:amd64 | 1.0.8-5.1ubuntu0.1 | amd64 |
-| libc-bin | 2.39-0ubuntu8.12 | amd64 |
-| libc-dev-bin | 2.39-0ubuntu8.12 | amd64 |
-| libc-devtools | 2.39-0ubuntu8.12 | amd64 |
-| libc6-dev:amd64 | 2.39-0ubuntu8.12 | amd64 |
-| libc6:amd64 | 2.39-0ubuntu8.12 | amd64 |
+| libc-bin | 2.39-0ubuntu8.13 | amd64 |
+| libc-dev-bin | 2.39-0ubuntu8.13 | amd64 |
+| libc-devtools | 2.39-0ubuntu8.13 | amd64 |
+| libc6-dev:amd64 | 2.39-0ubuntu8.13 | amd64 |
+| libc6:amd64 | 2.39-0ubuntu8.13 | amd64 |
 | libcairo-gobject2:amd64 | 1.18.0-3build1 | amd64 |
 | libcairo2:amd64 | 1.18.0-3build1 | amd64 |
 | libcap-ng0:amd64 | 0.8.4-2build2 | amd64 |
@@ -384,13 +384,13 @@
 | libcudnn9-headers-cuda-12 | 9.10.1.4-1 | amd64 |
 | libcudnn9-samples | 9.10.1.4-1 | all |
 | libcudnn9-static-cuda-12 | 9.10.1.4-1 | amd64 |
-| libcups2t64:amd64 | 2.4.7-1.2ubuntu7.14 | amd64 |
+| libcups2t64:amd64 | 2.4.7-1.2ubuntu7.16 | amd64 |
 | libcurl3t64-gnutls:amd64 | 8.5.0-2ubuntu10.16 | amd64 |
 | libcurl4t64:amd64 | 8.5.0-2ubuntu10.16 | amd64 |
 | libdatrie1:amd64 | 0.2.13-3build1 | amd64 |
 | libdaxctl1:amd64 | 77-2ubuntu2 | amd64 |
 | libdb5.3t64:amd64 | 5.3.28+dfsg2-7 | amd64 |
-| libdbus-1-3:amd64 | 1.14.10-4ubuntu4.1 | amd64 |
+| libdbus-1-3:amd64 | 1.14.10-4ubuntu4.2 | amd64 |
 | libdconf1:amd64 | 0.40.0-4ubuntu0.1 | amd64 |
 | libdebconfclient0:amd64 | 0.271ubuntu3 | amd64 |
 | libdebuginfod-common | 0.190-1.1ubuntu0.2 | all |
@@ -474,9 +474,9 @@
 | libgtk2.0-bin | 2.24.33-4ubuntu1.1 | amd64 |
 | libgtk2.0-common | 2.24.33-4ubuntu1.1 | all |
 | libharfbuzz0b:amd64 | 8.3.0-2ubuntu0.1 | amd64 |
-| libheif-plugin-aomdec:amd64 | 1.17.6-1ubuntu4.10 | amd64 |
-| libheif-plugin-aomenc:amd64 | 1.17.6-1ubuntu4.10 | amd64 |
-| libheif1:amd64 | 1.17.6-1ubuntu4.10 | amd64 |
+| libheif-plugin-aomdec:amd64 | 1.17.6-1ubuntu4.11 | amd64 |
+| libheif-plugin-aomenc:amd64 | 1.17.6-1ubuntu4.11 | amd64 |
+| libheif1:amd64 | 1.17.6-1ubuntu4.11 | amd64 |
 | libhogweed6t64:amd64 | 3.9.1-2.2build1.1 | amd64 |
 | libhunspell-1.7-0:amd64 | 1.7.2+really1.7.2-10build3 | amd64 |
 | libhunspell-dev:amd64 | 1.7.2+really1.7.2-10build3 | amd64 |
@@ -594,7 +594,7 @@
 | libpng16-16t64:amd64 | 1.6.43-5ubuntu0.7 | amd64 |
 | libpolkit-agent-1-0:amd64 | 124-2ubuntu1.24.04.4 | amd64 |
 | libpolkit-gobject-1-0:amd64 | 124-2ubuntu1.24.04.4 | amd64 |
-| libpopt0:amd64 | 1.19+dfsg-1build1 | amd64 |
+| libpopt0:amd64 | 1.19+dfsg-1ubuntu0.1 | amd64 |
 | libproc-processtable-perl:amd64 | 0.636-1build3 | amd64 |
 | libproc2-0:amd64 | 2:4.0.4-4ubuntu3.3 | amd64 |
 | libpsl5t64:amd64 | 0.21.2-1.1build1 | amd64 |
@@ -698,7 +698,7 @@
 | libxext6:amd64 | 2:1.3.4-1build2 | amd64 |
 | libxfixes3:amd64 | 1:6.0.0-2build1 | amd64 |
 | libxfont2:amd64 | 1:2.0.6-1+deb13u1build0.24.04.2 | amd64 |
-| libxi6:amd64 | 2:1.8.1-1ubuntu0.1 | amd64 |
+| libxi6:amd64 | 2:1.8.1-1ubuntu0.2 | amd64 |
 | libxinerama1:amd64 | 2:1.1.4-3build1 | amd64 |
 | libxkbcommon0:amd64 | 1.6.0-1build1 | amd64 |
 | libxkbfile1:amd64 | 1:1.1.0-1build4 | amd64 |
@@ -736,7 +736,7 @@
 | linux-modules-extra-gcp | 6.17.0-1022.25 | amd64 |
 | linux-tools-7.0.0-1021-gcp | 7.0.0-1021.23~24.04.1 | amd64 |
 | linux-tools-common | 6.8.0-155.155 | all |
-| locales | 2.39-0ubuntu8.12 | all |
+| locales | 2.39-0ubuntu8.13 | all |
 | login | 1:4.13+dfsg1-4ubuntu3.2 | amd64 |
 | logrotate | 3.21.0-2build1 | amd64 |
 | logsave | 1.47.0-2.4~exp1ubuntu4.1 | amd64 |
@@ -828,7 +828,7 @@
 | polkitd | 124-2ubuntu1.24.04.4 | amd64 |
 | pollinate | 4.33-3.1ubuntu1.3 | all |
 | powermgmt-base | 1.37ubuntu0.1 | all |
-| powershell | 7.7.0-1.deb | amd64 |
+| powershell | 7.7.1-1.deb | amd64 |
 | procps | 2:4.0.4-4ubuntu3.3 | amd64 |
 | psmisc | 23.7-1build1 | amd64 |
 | publicsuffix | 20231001.0357-0.1 | all |
@@ -932,7 +932,8 @@
 | readline-common | 8.2-4build1 | all |
 | rpcsvc-proto | 1.4.2-0ubuntu7 | amd64 |
 | rsync | 3.2.8-0ubuntu0.24.04.1 | amd64 |
-| rsyslog | 8.2312.0-3ubuntu9.6 | amd64 |
+| rsyslog | 8.2312.0-3ubuntu9.7 | amd64 |
+| rsyslog-gnutls | 8.2312.0-3ubuntu9.7 | amd64 |
 | run-one | 1.17-0ubuntu2 | all |
 | sbsigntool | 0.9.4-3.1ubuntu7 | amd64 |
 | screen | 4.9.1-1ubuntu1 | amd64 |
@@ -961,12 +962,12 @@
 | systemd-resolved | 255.4-1ubuntu8.19 | amd64 |
 | systemd-sysv | 255.4-1ubuntu8.19 | amd64 |
 | sysvinit-utils | 3.08-6ubuntu3 | amd64 |
-| tar | 1.35+dfsg-3ubuntu0.4 | amd64 |
+| tar | 1.35+dfsg-3ubuntu0.5 | amd64 |
 | tcpdump | 4.99.4-3ubuntu4.24.04.1 | amd64 |
 | telnet | 0.17+2.5-3ubuntu4.2 | all |
 | thin-provisioning-tools | 0.9.0-2ubuntu5.1 | amd64 |
 | time | 1.9-0.2build1 | amd64 |
-| tmux | 3.4-1ubuntu0.2 | amd64 |
+| tmux | 3.4-1ubuntu0.3 | amd64 |
 | tnftp | 20230507-2build3 | amd64 |
 | trace-cmd | 3.2-1ubuntu2 | amd64 |
 | tzdata | 2026f-0ubuntu0.24.04.1 | all |
