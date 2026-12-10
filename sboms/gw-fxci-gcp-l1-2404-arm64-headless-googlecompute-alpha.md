@@ -3,7 +3,7 @@
 ## Build provenance
 
 - Image name: gw-fxci-gcp-l1-2404-arm64-headless-googlecompute-alpha
-- Taskcluster version: 118.0.0
+- Taskcluster version: 118.1.0
 - Taskcluster ref: unknown
 - Architecture: ARM64
 - Source image family: ubuntu-2404-lts-arm64
@@ -20,18 +20,18 @@
 
 | Name | Version |
 | --- | --- |
-| generic-worker | generic-worker (multiuser engine) 118.0.0 [ revision: https://github.com/taskcluster/taskcluster/commits/dabda29f7bf4ce5482f3176a371b571373abcb9a ] |
-| start-worker | start-worker 118.0.0 |
-| livelog | livelog 118.0.0 |
-| taskcluster-proxy | Taskcluster proxy 118.0.0 (git revision dabda29f7bf4ce5482f3176a371b571373abcb9a) |
+| generic-worker | generic-worker (multiuser engine) 118.1.0 [ revision: https://github.com/taskcluster/taskcluster/commits/bca858477a71f1ae35a3ef6d44f10836ec23cd51 ] |
+| start-worker | start-worker 118.1.0 |
+| livelog | livelog 118.1.0 |
+| taskcluster-proxy | Taskcluster proxy 118.1.0 (git revision bca858477a71f1ae35a3ef6d44f10836ec23cd51) |
 
 ## Preloaded caches
 
 | Type | Cache | Source |
 | --- | --- | --- |
-| Gecko Git | gecko-level-1-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@232ab7b40b245b1db6cf76f62000cb8e772a3444 |
-| Gecko Git | gecko-level-3-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@232ab7b40b245b1db6cf76f62000cb8e772a3444 |
-| Gecko Git | gecko-level-1-checkouts-git-shallow-v1 | mozilla-firefox/firefox@232ab7b40b245b1db6cf76f62000cb8e772a3444 |
+| Gecko Git | gecko-level-1-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@0f766e7078e80150b1e1cd0b7e7314e05c31eccc |
+| Gecko Git | gecko-level-3-checkouts-git-shallow-v3-164f7cdc3ac10ad0f6d5 | mozilla-firefox/firefox@0f766e7078e80150b1e1cd0b7e7314e05c31eccc |
+| Gecko Git | gecko-level-1-checkouts-git-shallow-v1 | mozilla-firefox/firefox@0f766e7078e80150b1e1cd0b7e7314e05c31eccc |
 
 ## Python packages
 
@@ -156,13 +156,13 @@
 | ca-certificates | 20261130ubuntu0.24.04.1 | all |
 | chrony | 4.5-1ubuntu4.2 | arm64 |
 | cloud-guest-utils | 0.33-1 | all |
-| cloud-init | 26.2-0ubuntu1~24.04.2 | all |
+| cloud-init | 26.2-0ubuntu1~24.04.3 | all |
 | cloud-initramfs-copymods | 0.49~24.04.1 | all |
 | cloud-initramfs-dyn-netconf | 0.49~24.04.1 | all |
 | command-not-found | 23.04.0 | all |
 | console-setup | 1.226ubuntu1.1 | all |
 | console-setup-linux | 1.226ubuntu1.1 | all |
-| containerd.io | 2.4.2-4~ubuntu.24.04~noble | arm64 |
+| containerd.io | 2.4.3-1~ubuntu.24.04~noble | arm64 |
 | coreutils | 9.4-3ubuntu6.3 | arm64 |
 | cpio | 2.15+dfsg-1ubuntu2.1 | arm64 |
 | cpp | 4:13.2.0-7ubuntu1 | arm64 |
@@ -176,12 +176,12 @@
 | cryptsetup-initramfs | 2:2.7.0-1ubuntu4.2 | all |
 | curl | 8.5.0-2ubuntu10.16 | arm64 |
 | dash | 0.5.12-6ubuntu5 | arm64 |
-| dbus | 1.14.10-4ubuntu4.1 | arm64 |
-| dbus-bin | 1.14.10-4ubuntu4.1 | arm64 |
-| dbus-daemon | 1.14.10-4ubuntu4.1 | arm64 |
-| dbus-session-bus-common | 1.14.10-4ubuntu4.1 | all |
-| dbus-system-bus-common | 1.14.10-4ubuntu4.1 | all |
-| dbus-user-session | 1.14.10-4ubuntu4.1 | arm64 |
+| dbus | 1.14.10-4ubuntu4.2 | arm64 |
+| dbus-bin | 1.14.10-4ubuntu4.2 | arm64 |
+| dbus-daemon | 1.14.10-4ubuntu4.2 | arm64 |
+| dbus-session-bus-common | 1.14.10-4ubuntu4.2 | all |
+| dbus-system-bus-common | 1.14.10-4ubuntu4.2 | all |
+| dbus-user-session | 1.14.10-4ubuntu4.2 | arm64 |
 | debconf | 1.5.86ubuntu1 | all |
 | debconf-i18n | 1.5.86ubuntu1 | all |
 | debianutils | 5.17build1 | arm64 |
@@ -322,11 +322,11 @@
 | libbrotli1:arm64 | 1.1.0-2ubuntu0.1 | arm64 |
 | libbsd0:arm64 | 0.12.1-1build1.1 | arm64 |
 | libbz2-1.0:arm64 | 1.0.8-5.1ubuntu0.1 | arm64 |
-| libc-bin | 2.39-0ubuntu8.12 | arm64 |
-| libc-dev-bin | 2.39-0ubuntu8.12 | arm64 |
-| libc-devtools | 2.39-0ubuntu8.12 | arm64 |
-| libc6-dev:arm64 | 2.39-0ubuntu8.12 | arm64 |
-| libc6:arm64 | 2.39-0ubuntu8.12 | arm64 |
+| libc-bin | 2.39-0ubuntu8.13 | arm64 |
+| libc-dev-bin | 2.39-0ubuntu8.13 | arm64 |
+| libc-devtools | 2.39-0ubuntu8.13 | arm64 |
+| libc6-dev:arm64 | 2.39-0ubuntu8.13 | arm64 |
+| libc6:arm64 | 2.39-0ubuntu8.13 | arm64 |
 | libcap-ng0:arm64 | 0.8.4-2build2 | arm64 |
 | libcap2-bin | 1:2.66-5ubuntu2.4 | arm64 |
 | libcap2:arm64 | 1:2.66-5ubuntu2.4 | arm64 |
@@ -344,7 +344,7 @@
 | libcurl4t64:arm64 | 8.5.0-2ubuntu10.16 | arm64 |
 | libdaxctl1:arm64 | 77-2ubuntu2 | arm64 |
 | libdb5.3t64:arm64 | 5.3.28+dfsg2-7 | arm64 |
-| libdbus-1-3:arm64 | 1.14.10-4ubuntu4.1 | arm64 |
+| libdbus-1-3:arm64 | 1.14.10-4ubuntu4.2 | arm64 |
 | libdebconfclient0:arm64 | 0.271ubuntu3 | arm64 |
 | libdebuginfod-common | 0.190-1.1ubuntu0.2 | all |
 | libdebuginfod1t64:arm64 | 0.190-1.1ubuntu0.2 | arm64 |
@@ -401,9 +401,9 @@
 | libgprofng0:arm64 | 2.42-4ubuntu2.11 | arm64 |
 | libgssapi-krb5-2:arm64 | 1.20.1-6ubuntu2.12 | arm64 |
 | libgstreamer1.0-0:arm64 | 1.24.2-1ubuntu0.2 | arm64 |
-| libheif-plugin-aomdec:arm64 | 1.17.6-1ubuntu4.10 | arm64 |
-| libheif-plugin-aomenc:arm64 | 1.17.6-1ubuntu4.10 | arm64 |
-| libheif1:arm64 | 1.17.6-1ubuntu4.10 | arm64 |
+| libheif-plugin-aomdec:arm64 | 1.17.6-1ubuntu4.11 | arm64 |
+| libheif-plugin-aomenc:arm64 | 1.17.6-1ubuntu4.11 | arm64 |
+| libheif1:arm64 | 1.17.6-1ubuntu4.11 | arm64 |
 | libhogweed6t64:arm64 | 3.9.1-2.2build1.1 | arm64 |
 | libhunspell-1.7-0:arm64 | 1.7.2+really1.7.2-10build3 | arm64 |
 | libhunspell-dev:arm64 | 1.7.2+really1.7.2-10build3 | arm64 |
@@ -503,7 +503,7 @@
 | libpng16-16t64:arm64 | 1.6.43-5ubuntu0.7 | arm64 |
 | libpolkit-agent-1-0:arm64 | 124-2ubuntu1.24.04.4 | arm64 |
 | libpolkit-gobject-1-0:arm64 | 124-2ubuntu1.24.04.4 | arm64 |
-| libpopt0:arm64 | 1.19+dfsg-1build1 | arm64 |
+| libpopt0:arm64 | 1.19+dfsg-1ubuntu0.1 | arm64 |
 | libproc-processtable-perl:arm64 | 0.636-1build3 | arm64 |
 | libproc2-0:arm64 | 2:4.0.4-4ubuntu3.3 | arm64 |
 | libpsl5t64:arm64 | 0.21.2-1.1build1 | arm64 |
@@ -604,7 +604,7 @@
 | linux-modules-extra-gcp | 6.17.0-1022.25 | arm64 |
 | linux-tools-7.0.0-1021-gcp | 7.0.0-1021.23~24.04.1 | arm64 |
 | linux-tools-common | 6.8.0-155.155 | all |
-| locales | 2.39-0ubuntu8.12 | all |
+| locales | 2.39-0ubuntu8.13 | all |
 | login | 1:4.13+dfsg1-4ubuntu3.2 | arm64 |
 | logrotate | 3.21.0-2build1 | arm64 |
 | logsave | 1.47.0-2.4~exp1ubuntu4.1 | arm64 |
@@ -775,7 +775,8 @@
 | readline-common | 8.2-4build1 | all |
 | rpcsvc-proto | 1.4.2-0ubuntu7 | arm64 |
 | rsync | 3.2.8-0ubuntu0.24.04.1 | arm64 |
-| rsyslog | 8.2312.0-3ubuntu9.6 | arm64 |
+| rsyslog | 8.2312.0-3ubuntu9.7 | arm64 |
+| rsyslog-gnutls | 8.2312.0-3ubuntu9.7 | arm64 |
 | run-one | 1.17-0ubuntu2 | all |
 | sbsigntool | 0.9.4-3.1ubuntu7 | arm64 |
 | screen | 4.9.1-1ubuntu1 | arm64 |
@@ -801,12 +802,12 @@
 | systemd-resolved | 255.4-1ubuntu8.19 | arm64 |
 | systemd-sysv | 255.4-1ubuntu8.19 | arm64 |
 | sysvinit-utils | 3.08-6ubuntu3 | arm64 |
-| tar | 1.35+dfsg-3ubuntu0.4 | arm64 |
+| tar | 1.35+dfsg-3ubuntu0.5 | arm64 |
 | tcpdump | 4.99.4-3ubuntu4.24.04.1 | arm64 |
 | telnet | 0.17+2.5-3ubuntu4.2 | all |
 | thin-provisioning-tools | 0.9.0-2ubuntu5.1 | arm64 |
 | time | 1.9-0.2build1 | arm64 |
-| tmux | 3.4-1ubuntu0.2 | arm64 |
+| tmux | 3.4-1ubuntu0.3 | arm64 |
 | tnftp | 20230507-2build3 | arm64 |
 | trace-cmd | 3.2-1ubuntu2 | arm64 |
 | tzdata | 2026f-0ubuntu0.24.04.1 | all |
