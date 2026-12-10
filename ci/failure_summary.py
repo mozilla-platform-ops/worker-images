@@ -18,14 +18,15 @@ schema rather than pasted as prose, so the summary's shape does not depend on
 what came back.
 
 Never fatal, and never on the critical path: the verdict, the scores and the
-task-group links are already in the summary before this runs. A missing key, a
+task-group links are already in the summary before this runs. An auth failure, a
 refusal, a timeout or a bad response costs one line saying so.
 """
 
 import json
-import os
 
 import requests
+
+from claude_auth import claude_client
 
 MODEL = "claude-opus-5-5"
 MAX_TOKENS = 16000
@@ -323,17 +324,10 @@ def build_prompt(runs: list[dict], failures: list[dict], drift: list[dict]) -> s
 
 def summarize(prompt: str, warn, *, system: str = SYSTEM) -> dict | None:
     """The model's read of the failures, or None with a reason logged."""
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        return None
-
     try:
-        import anthropic
-    except ImportError as exc:
-        warn(f"no failure summary: anthropic is not installed ({exc})")
-        return None
-
-    try:
-        client = anthropic.Anthropic(timeout=API_TIMEOUT_SECONDS)
+        client = claude_client(API_TIMEOUT_SECONDS)
+        if client is None:
+            return None
         response = client.messages.create(
             model=MODEL,
             max_tokens=MAX_TOKENS,
@@ -344,6 +338,9 @@ def summarize(prompt: str, warn, *, system: str = SYSTEM) -> dict | None:
             },
             messages=[{"role": "user", "content": prompt}],
         )
+    except ImportError as exc:
+        warn(f"no failure summary: anthropic is not installed ({exc})")
+        return None
     except Exception as exc:  # noqa: BLE001 -- a summary is never worth a failure
         warn(f"no failure summary: {type(exc).__name__}: {exc}")
         return None
