@@ -24,8 +24,8 @@ vm:
     worker_pool_id: win2025-64-24h2-core-alpha
     sourceOrganization: "default"
     sourceRepository: "default"
-    sourceBranch: "relops-2699-tc-118.1.0"
-    deploymentId: "4c42ee7ac45a954ca5113f6faa6ef5701fe0781c"
+    sourceBranch: "master"
+    deploymentId: "016f74cfbb8b6364c987fded10a1a4b44af4801f"
     managed_by: "default"
 tests:
   - microsoft_binscope.tests.ps1
