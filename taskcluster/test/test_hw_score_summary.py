@@ -4,13 +4,16 @@
 
 import importlib.util
 import statistics
+import sys
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 MODULE = Path(__file__).resolve().parents[2] / "ci" / "hw_score_summary.py"
 SPEC = importlib.util.spec_from_file_location("hw_score_summary", MODULE)
 score_summary = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(score_summary)
+with patch.object(sys, "path", [str(MODULE.parent), *sys.path]):
+    SPEC.loader.exec_module(score_summary)
 
 
 def summarize(values):

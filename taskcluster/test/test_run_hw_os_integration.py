@@ -44,7 +44,8 @@ def _load_runner():
 
     spec = importlib.util.spec_from_file_location("hw_runner", RUNNER)
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    with unittest.mock.patch.object(sys, "path", [str(RUNNER.parent), *sys.path]):
+        spec.loader.exec_module(module)
     return module
 
 

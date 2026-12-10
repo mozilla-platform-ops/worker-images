@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["requests", "anthropic", "pyyaml"]
+# dependencies = ["requests", "anthropic>=2.20.0", "pyyaml"]
 # ///
 """Summarize this attempt's Azure alpha build and integration failures."""
 

@@ -6,7 +6,8 @@
 """Ask Claude to explain staging scores against their Perfherder baseline."""
 
 import json
-import os
+
+from claude_auth import claude_client
 
 MODEL = "claude-opus-5-5"
 MAX_TOKENS = 4000
@@ -86,12 +87,13 @@ def comparisons(runs: list[dict], summarize) -> list[dict]:
 
 
 def _ask(rows: list[dict], warn) -> dict | None:
-    if not rows or not os.environ.get("ANTHROPIC_API_KEY"):
+    if not rows:
         return None
     try:
-        import anthropic
-
-        response = anthropic.Anthropic(timeout=API_TIMEOUT_SECONDS).messages.create(
+        client = claude_client(API_TIMEOUT_SECONDS)
+        if client is None:
+            return None
+        response = client.messages.create(
             model=MODEL,
             max_tokens=MAX_TOKENS,
             system=SYSTEM,

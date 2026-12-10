@@ -30,7 +30,8 @@ def _load_module():
 
     spec = importlib.util.spec_from_file_location("failure_summary", MODULE)
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    with unittest.mock.patch.object(sys, "path", [str(MODULE.parent), *sys.path]):
+        spec.loader.exec_module(module)
     return module
 
 
@@ -229,6 +230,7 @@ class _FakeAnthropic(types.ModuleType):
         self.calls = []
         self._response = response
         self._error = error
+        self.WorkloadIdentityCredentials = unittest.mock.Mock()
         module = self
 
         class Anthropic:
@@ -277,6 +279,38 @@ class TestSummarize(FailureSummaryTestBase):
         with unittest.mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": ""}):
             self.assertIsNone(self.mod.summarize("prompt", self.warn))
         self.assertEqual(fake.calls, [], "no key, no request, no cost")
+
+    def test_federation_requests_a_fresh_github_token_on_demand(self):
+        fake = self._with_sdk(_FakeAnthropic(_FakeResponse(ANSWER)))
+        env = {
+            "ANTHROPIC_FEDERATION_RULE_ID": "rule",
+            "ANTHROPIC_ORGANIZATION_ID": "org",
+            "ANTHROPIC_SERVICE_ACCOUNT_ID": "service-account",
+            "ANTHROPIC_WORKSPACE_ID": "workspace",
+            "ACTIONS_ID_TOKEN_REQUEST_URL": "https://oidc.example/request",
+            "ACTIONS_ID_TOKEN_REQUEST_TOKEN": "runner-token",
+        }
+        with unittest.mock.patch.dict(os.environ, env), unittest.mock.patch(
+            "claude_auth.requests.get", create=True
+        ) as get:
+            get.return_value.json.side_effect = [{"value": "first"}, {"value": "second"}]
+            self.assertIsNotNone(self.mod.summarize("prompt", self.warn))
+            get.assert_not_called()
+            provider = fake.WorkloadIdentityCredentials.call_args.kwargs[
+                "identity_token_provider"
+            ]
+            self.assertEqual(provider(), "first")
+            self.assertEqual(provider(), "second")
+            get.assert_called_with(
+                env["ACTIONS_ID_TOKEN_REQUEST_URL"],
+                params={"audience": "https://api.anthropic.com"},
+                headers={"Authorization": "Bearer runner-token"},
+                timeout=30,
+            )
+        self.assertEqual(
+            fake.calls[0]["client_kwargs"]["credentials"],
+            fake.WorkloadIdentityCredentials.return_value,
+        )
 
     def test_the_request_asks_for_the_schema_it_renders(self):
         fake = self._with_sdk(_FakeAnthropic(_FakeResponse(ANSWER)))

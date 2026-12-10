@@ -5,7 +5,7 @@
 #     "taskcluster",
 #     "requests",
 #     "pyyaml",
-#     "anthropic",
+#     "anthropic>=2.20.0",
 # ]
 # ///
 """
