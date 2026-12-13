@@ -108,8 +108,8 @@ pools:
     image: "win11-24h2-hw-20260908-172915"
     src_Organisation: "mozilla-platform-ops"
     src_Repository: "ronin_puppet"
-    src_Branch: "master"
-    hash: "6ca9f83d"
+    src_Branch: "bug2104457-alpha-manual-defender"
+    hash: "4c168d7590a2dcbca7d4cf5401df8bcb5982a750"
     secret_date: "02-06-2026"
     domain_suffix: "wintest2.releng.mdc1.mozilla.com"
     nodes:
