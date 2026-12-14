@@ -1,0 +1,87 @@
+name: Windows HW Raw WIM Boot Test
+run-name: Windows HW raw WIM boot test @ ${{ inputs.pipeline_ref }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      pipeline_ref:
+        description: worker-images branch, tag, or commit to test
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-hw-raw-wim-boot-test
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 105
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      RESOURCE_GROUP: rg-central-us-hardware-imaging
+      VM_NAME: win-hw-raw-test-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify User Access
+        uses: ./.github/actions/check-workerimages-user-authorization
+      - name: Check out test revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.pipeline_ref }}
+          path: test-pipeline
+          persist-credentials: false
+      - name: Pin test revision
+        id: pipeline
+        shell: pwsh
+        run: |
+          $sha = (git -C test-pipeline rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $sha -notmatch '^[0-9a-f]{40}$') { throw 'Invalid test revision.' }
+          if (-not (Test-Path -LiteralPath ./test-pipeline/ci/test-raw-wim-boot.ps1)) { throw 'Selected revision does not contain the raw WIM test.' }
+          "sha=$sha" >> $env:GITHUB_OUTPUT
+      - name: Azure Login
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c906
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID_FXCI }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID_UNTRUSTED }}
+      - name: Create ephemeral Hyper-V host
+        id: create
+        shell: pwsh
+        timeout-minutes: 45
+        run: ./ci/win-hw-wim-vm.ps1 -Action create -VmName $env:VM_NAME -ResourceGroup $env:RESOURCE_GROUP
+      - name: Boot raw WIM index 3 and read Defender status
+        shell: pwsh
+        timeout-minutes: 50
+        env:
+          PIPELINE_SHA: ${{ steps.pipeline.outputs.sha }}
+        run: |
+          ./ci/az-relogin.ps1
+          $identity = az identity show -g $env:RESOURCE_GROUP -n id-central-us-hardware-imaging-builder --query clientId -o tsv
+          if ($LASTEXITCODE -ne 0 -or $identity -notmatch '^[0-9a-f-]{36}$') { throw 'Could not resolve the builder identity.' }
+          if ($env:PIPELINE_SHA -notmatch '^[0-9a-f]{40}$') { throw 'Invalid test revision.' }
+          $script = "`$identity = '$identity'`n`$revision = '$env:PIPELINE_SHA'`n" + (Get-Content -Raw ./test-pipeline/ci/test-raw-wim-boot.ps1)
+          $output = az vm run-command invoke -g $env:RESOURCE_GROUP -n $env:VM_NAME `
+            --command-id RunPowerShellScript --scripts $script --query "join('`n', value[].message)" -o tsv
+          $result = $output -join "`n"
+          Write-Host $result
+          if ($LASTEXITCODE -ne 0 -or $result -notmatch '(?m)^RAW_WIM_BOOT_RESULT=(\{[^\r\n]+\})\s*$') {
+            throw 'The nested guest did not report a Defender baseline.'
+          }
+          $baseline = $Matches[1] | ConvertFrom-Json
+          '### Raw WIM first-boot baseline' >> $env:GITHUB_STEP_SUMMARY
+          "- **Test revision** $env:PIPELINE_SHA" >> $env:GITHUB_STEP_SUMMARY
+          foreach ($item in $baseline.PSObject.Properties) {
+            "- **$($item.Name)** $($item.Value)" >> $env:GITHUB_STEP_SUMMARY
+          }
+      - name: Destroy ephemeral Hyper-V host
+        if: always() && steps.create.outcome != 'skipped'
+        shell: pwsh
+        run: ./ci/win-hw-wim-vm.ps1 -Action destroy -VmName $env:VM_NAME -ResourceGroup $env:RESOURCE_GROUP
