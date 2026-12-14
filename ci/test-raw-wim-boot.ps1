@@ -15,7 +15,7 @@ $pipeline = Join-Path $repo 'provisioners\windows\win-hw-wim'
 Import-Module powershell-yaml
 $base = (Get-Content -Raw "$pipeline\config\win11-24h2-hw.yaml" | ConvertFrom-Yaml).base
 $storage = (Get-Content -Raw "$pipeline\config\win-hw-wim-defaults.yaml" | ConvertFrom-Yaml).storage
-az login --identity --username $identity --output none
+az login --identity --client-id $identity --allow-no-subscriptions --output none
 if ($LASTEXITCODE -ne 0) { throw 'Build host identity login failed.' }
 
 $root = 'F:\raw-wim-test'
