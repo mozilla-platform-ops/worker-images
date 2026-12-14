@@ -117,7 +117,15 @@ try {
         try {
             $confirmed = Invoke-Command -VMName $vm -Credential $credential -ScriptBlock {
                 $ErrorActionPreference = 'Stop'
-                if (@(quser.exe 2>$null) -match '(?i)\bwimoperator\s') { return $false }
+                $sessions = & {
+                    # quser writes to stderr when no sessions exist.
+                    $ErrorActionPreference = 'Continue'
+                    quser.exe 2>&1
+                }
+                if ($LASTEXITCODE -ne 0 -and ($sessions -join "`n").Trim() -ne 'No User exists for *') {
+                    throw 'Could not query guest user sessions.'
+                }
+                if ($sessions -match '(?i)\bwimoperator\s') { return $false }
                 $status = Get-MpComputerStatus
                 return ($status.IsTamperProtected -is [bool] -and -not $status.IsTamperProtected)
             }
