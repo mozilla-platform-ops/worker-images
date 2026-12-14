@@ -247,3 +247,29 @@ maintained in `scripts/bootstrap-build-host.ps1`; update them there when upgradi
 Chocolatey is not installed by hardware bootstrap or the WIM build host.
 Deploy the Ronin RELOPS-2586 profile cleanup before using this bootstrap with
 hardware roles; older Ronin revisions still require Chocolatey for feature settings.
+
+
+### Manual Windows 11 24H2 pre-bake WIM
+
+Run **Windows HW Manual Pre-bake WIM** from main with your IPv4 egress address. Set the
+repository secret `WIN_HW_WIM_OPERATOR_PASSWORD` to a temporary password for
+this run, at least 20 characters. Use a unique password and remove the secret
+after the run. The build host only allows inbound RDP from the supplied IP.
+
+1. Wait for `WAITING_FOR_OPERATOR` in the workflow log, then RDP to the listed
+   build-host address as `nucadmin`.
+2. On the build host, open `F:\manual-prebake\rdp.txt` in an elevated session.
+   Follow it to RDP into the nested guest, change Tamper Protection in Windows
+   Security, and sign out of the guest.
+3. In an elevated PowerShell on the build host, create the trigger file.
+
+   ```powershell
+   New-Item -ItemType File 'F:\manual-prebake\continue.capture' -Force
+   ```
+
+The guest must report Tamper Protection off before generalization. The trigger
+expires after 90 minutes. The workflow applies the captured WIM to a fresh,
+network-disconnected VM and reports Defender status after OOBE and after a
+reboot. If Tamper Protection stays off at both checks, the workflow publishes
+the base image and checksum under `resources/WIMs/win11-24h2-manual-prebake-<run>-<attempt>.wim`.
+The workflow removes the build host and temporary RDP resources on exit.

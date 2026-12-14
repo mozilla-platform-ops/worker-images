@@ -35,7 +35,9 @@ param(
     [string] $BuilderIdentityName = 'id-central-us-hardware-imaging-builder',
     # Optional pinned Marketplace image (publisher:offer:sku:version). A disk made from it is
     # attached to the VM so the build can capture a base WIM from it. Empty = no extra disk.
-    [string] $BaseImage = ''
+    [string] $BaseImage = '',
+    # Opt-in for the manual pre-bake workflow. Defaults preserve private build hosts.
+    [string] $RdpSourceIp = ''
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -52,20 +54,44 @@ if ($Action -eq 'create') {
     # System.Web isn't available in pwsh 7 on Linux. Guid hex + 'Aa1!' meets Azure complexity.
     $pw = 'Aa1!' + [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N').Substring(0, 12)
 
+    $networkArgs = @('--public-ip-address', '', '--nsg', '')
+    if ($RdpSourceIp) {
+        $address = $null
+        if ($RdpSourceIp -notmatch '^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$' -or
+            -not [System.Net.IPAddress]::TryParse($RdpSourceIp, [ref]$address) -or
+            $address.ToString() -ne $RdpSourceIp -or $RdpSourceIp -eq '0.0.0.0') {
+            throw 'RdpSourceIp must be one IPv4 address.'
+        }
+        $pw = $env:WIN_HW_WIM_OPERATOR_PASSWORD
+        if ([string]::IsNullOrWhiteSpace($pw) -or $pw.Length -lt 20) {
+            throw 'Set WIN_HW_WIM_OPERATOR_PASSWORD to a temporary admin password of at least 20 characters.'
+        }
+        $nsg = "$VmName-rdp"
+        Az network nsg create -g $ResourceGroup -n $nsg --output none
+        Az network nsg rule create -g $ResourceGroup --nsg-name $nsg -n operator-rdp --priority 200 `
+            --direction Inbound --access Allow --protocol Tcp --destination-port-ranges 3389 `
+            --source-address-prefixes "$RdpSourceIp/32" --output none
+        Az network nsg rule create -g $ResourceGroup --nsg-name $nsg -n deny-other-rdp --priority 210 `
+            --direction Inbound --access Deny --protocol Tcp --destination-port-ranges 3389 `
+            --source-address-prefixes '*' --output none
+        $networkArgs = @('--public-ip-address', "$VmName-rdp", '--public-ip-sku', 'Standard', '--nsg', $nsg)
+    }
+
     $uamiId = (Az identity show -g $ResourceGroup -n $BuilderIdentityName --query id -o tsv)
     # Windows computer name is capped at 15 chars, so derive a short one from the
     # (longer) run-scoped VM resource name. It's just an ephemeral standalone host.
     $computerName = ($VmName -replace '[^a-zA-Z0-9]', '')
     if ($computerName.Length -gt 15) { $computerName = $computerName.Substring(0, 15) }
-    Write-Host "== Creating ephemeral VM $VmName ($Size, no public IP; computer $computerName; identity $BuilderIdentityName) =="
-    Az vm create -g $ResourceGroup -n $VmName `
+    Write-Host "== Creating ephemeral VM $VmName ($Size; computer $computerName; identity $BuilderIdentityName) =="
+    $null = & $azExe vm create -g $ResourceGroup -n $VmName `
         --image $Image --size $Size --computer-name $computerName `
         --security-type Standard `
         --admin-username nucadmin --admin-password $pw `
-        --subnet $subnetId --public-ip-address "" --nsg "" `
+        --subnet $subnetId @networkArgs `
         --assign-identity $uamiId `
         --os-disk-size-gb 128 --storage-sku Premium_LRS `
-        --data-disk-sizes-gb $DataDiskGB --output none
+        --data-disk-sizes-gb $DataDiskGB --output none 2>&1
+    if ($LASTEXITCODE) { throw "Azure VM creation failed for $VmName (exit $LASTEXITCODE). See Azure activity log." }
 
     # Forward slashes so the path resolves on the Linux runner too.
     $boot = "$PSScriptRoot/../provisioners/windows/win-hw-wim/scripts/bootstrap-build-host.ps1"
@@ -136,6 +162,14 @@ else {
     }
     foreach ($d in ((& $azExe disk list -g $ResourceGroup --query "[?starts_with(name,'${VmName}_')].name" -o tsv 2>$null) -split "`n" | Where-Object { $_ })) {
         Write-Host "  deleting leaked disk $d"; AzTry disk delete -g $ResourceGroup -n $d --yes
+    }
+
+    if ($RdpSourceIp) {
+        # Clean up RDP resources even when VM creation failed partway through.
+        AzTry network public-ip delete -g $ResourceGroup -n "$VmName-rdp"
+        AzTry network nsg delete -g $ResourceGroup -n "$VmName-rdp"
+        $remaining = Az resource list -g $ResourceGroup --query "[?name=='$VmName' || name=='$VmName-rdp' || name=='${VmName}VMNic' || starts_with(name,'${VmName}_')].name" -o tsv
+        if ($remaining) { throw "Temporary build resources remain: $remaining" }
     }
     Write-Host "== Teardown complete for $VmName =="
 }

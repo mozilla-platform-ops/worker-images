@@ -24,7 +24,8 @@
 param(
     [Parameter(Mandatory)] [string] $BuildDir,
     [Parameter(Mandatory)] [string] $OutWim,
-    [string] $Name = 'win11-24h2-ci-baked'
+    [string] $Name = 'win11-24h2-ci-baked',
+    [switch] $PreBake
 )
 
 $ErrorActionPreference = 'Stop'
@@ -60,12 +61,25 @@ try {
     $root = "$($win.DriveLetter):\"
     Write-Host "== Windows volume: $root =="
 
-    . (Join-Path $PSScriptRoot 'post-install.ps1')
-    Install-PostInstallCleanup -WindowsRoot (Join-Path $root 'Windows')
+    if ($PreBake) {
+        # A manually prepared source WIM must have completed Sysprep /generalize /oobe.
+        $stateFile = Join-Path $root 'Windows\Setup\State\State.ini'
+        if ((Get-Content -LiteralPath $stateFile -Raw) -notmatch '(?m)^ImageState\s*=\s*"?IMAGE_STATE_GENERALIZE_RESEAL_TO_OOBE"?\s*$') {
+            throw 'Pre-bake guest did not reach the generalized OOBE image state.'
+        }
+        foreach ($path in 'Users\wimoperator', 'Windows\Panther\unattend.xml', 'Windows\Panther\Unattend\unattend.xml', 'Windows\Setup\Scripts\set-bake-network.ps1', 'ProgramData\manual-prebake-cleanup.ps1') {
+            if (Test-Path -LiteralPath (Join-Path $root $path)) { throw "Pre-bake guest still contains $path." }
+        }
+        $description = 'Manually prepared Windows HW base image'
+    } else {
+        . (Join-Path $PSScriptRoot 'post-install.ps1')
+        Install-PostInstallCleanup -WindowsRoot (Join-Path $root 'Windows')
+        $description = 'Baked Windows HW CI image (ronin bake role)'
+    }
 
     Write-Host "== DISM /Capture-Image -> $OutWim =="
     New-WindowsImage -ImagePath $OutWim -CapturePath $root -Name $Name `
-        -Description "Baked Windows HW CI image (ronin bake role)" -CompressionType Max -Verify | Out-Null
+        -Description $description -CompressionType Max -Verify | Out-Null
 }
 finally {
     if ($mounted) { Dismount-VHD -Path $mounted -ErrorAction SilentlyContinue }

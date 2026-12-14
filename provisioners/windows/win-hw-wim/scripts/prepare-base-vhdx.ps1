@@ -62,7 +62,8 @@ param(
     # Scrubbed by sysprep-generalize.ps1 before capture — never ships in the WIM.
     [string] $WinRMUser = 'packer',
     [Parameter(Mandatory)] [string] $WinRMPassword,
-    [string] $ComputerName = 'nuc-bake'
+    [string] $ComputerName = 'nuc-bake',
+    [switch] $PowerShellDirectOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -174,13 +175,20 @@ try {
         }
     }
 
-    Write-Host "== Injecting build-only unattend (WinRM + admin) into Panther =="
+    Write-Host "== Injecting build-only unattend into Panther =="
     $tmpl = Join-Path $PSScriptRoot 'unattend\unattend.xml.template'
     if (-not (Test-Path -LiteralPath $tmpl)) { throw "unattend template not found: $tmpl" }
     $xml = Get-Content -LiteralPath $tmpl -Raw
     $xml = $xml.Replace('@@WINRM_USER@@',     $WinRMUser)
     $xml = $xml.Replace('@@WINRM_PASSWORD@@', $WinRMPassword)
     $xml = $xml.Replace('@@COMPUTERNAME@@',   $ComputerName)
+    if ($PowerShellDirectOnly) {
+        # Hyper-V administration does not need the WinRM listener or remote admin token policy.
+        [xml] $answer = $xml
+        $networkSetup = "//*[local-name()='FirstLogonCommands' or (local-name()='RunSynchronousCommand' and contains(., 'LocalAccountTokenFilterPolicy'))]"
+        foreach ($node in @($answer.SelectNodes($networkSetup))) { $null = $node.ParentNode.RemoveChild($node) }
+        $xml = $answer.OuterXml
+    }
     $panther = 'W:\Windows\Panther'
     New-Item -ItemType Directory -Path $panther -Force | Out-Null
     # Write UTF-8 without BOM (Windows Setup is picky about the unattend encoding).
@@ -189,12 +197,14 @@ try {
     # Drop the first-logon network bring-up helper. The unattend's FirstLogonCommands
     # invokes this to assign the static NAT IP + WinRM (see set-bake-network.ps1 for the
     # why — specialize runs too early, before the NIC is Up). Build-only; sysprep scrubs it.
-    Write-Host "== Injecting first-logon network helper (Setup\Scripts) =="
-    $netHelperSrc = Join-Path $PSScriptRoot 'unattend\set-bake-network.ps1'
-    if (-not (Test-Path -LiteralPath $netHelperSrc)) { throw "network helper not found: $netHelperSrc" }
-    $setupScripts = 'W:\Windows\Setup\Scripts'
-    New-Item -ItemType Directory -Path $setupScripts -Force | Out-Null
-    Copy-Item -LiteralPath $netHelperSrc -Destination (Join-Path $setupScripts 'set-bake-network.ps1') -Force
+    if (-not $PowerShellDirectOnly) {
+        Write-Host "== Injecting first-logon network helper (Setup\Scripts) =="
+        $netHelperSrc = Join-Path $PSScriptRoot 'unattend\set-bake-network.ps1'
+        if (-not (Test-Path -LiteralPath $netHelperSrc)) { throw "network helper not found: $netHelperSrc" }
+        $setupScripts = 'W:\Windows\Setup\Scripts'
+        New-Item -ItemType Directory -Path $setupScripts -Force | Out-Null
+        Copy-Item -LiteralPath $netHelperSrc -Destination (Join-Path $setupScripts 'set-bake-network.ps1') -Force
+    }
 
     Write-Host "== Writing UEFI boot files (bcdboot) =="
     $bcd = & "$env:SystemRoot\System32\bcdboot.exe" 'W:\Windows' '/s' 'S:' '/f' 'UEFI'

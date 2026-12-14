@@ -1,0 +1,109 @@
+# Start the detached pre-bake capture task on the build host and relay its state.
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+
+& "$PSScriptRoot/az-relogin.ps1"
+$revision = (git rev-parse HEAD).Trim()
+if ($LASTEXITCODE -ne 0 -or $revision -notmatch '^[0-9a-f]{40}$') { throw 'Invalid pipeline revision.' }
+if ($env:GITHUB_RUN_ID -notmatch '^[0-9]+$' -or $env:GITHUB_RUN_ATTEMPT -notmatch '^[1-9][0-9]*$') {
+    throw 'Invalid workflow run identity.'
+}
+$buildId = "win11-24h2-manual-prebake-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+$rg = $env:RESOURCE_GROUP
+$vm = $env:VM_NAME
+$identity = az identity show -g $rg -n id-central-us-hardware-imaging-builder --query clientId -o tsv
+if ($LASTEXITCODE -ne 0 -or $identity -notmatch '^[0-9a-f-]{36}$') { throw 'Could not resolve the build identity.' }
+
+function Invoke-HostCommand([string] $Script) {
+    $output = az vm run-command invoke -g $rg -n $vm --command-id RunPowerShellScript --scripts $Script --query 'value[0].message' -o tsv
+    if ($LASTEXITCODE -ne 0) { throw 'Azure VM Run Command failed.' }
+    return ($output -join "`n")
+}
+
+$start = @'
+$ErrorActionPreference = 'Stop'
+$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine')
+$repo = 'C:\worker-images'
+git init $repo
+if ($LASTEXITCODE) { throw 'git init failed' }
+git -C $repo fetch --depth=1 https://github.com/mozilla-platform-ops/worker-images.git '@REVISION@'
+if ($LASTEXITCODE) { throw 'Pipeline commit fetch failed' }
+git -C $repo checkout --detach '@REVISION@'
+if ($LASTEXITCODE -or (git -C $repo rev-parse HEAD).Trim() -ne '@REVISION@') { throw 'Pipeline checkout failed' }
+$path = Join-Path $repo 'provisioners\windows\win-hw-wim\scripts\manual-prebake.ps1'
+$action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File $path -IdentityClientId @IDENTITY@ -BuildId @BUILDID@"
+Register-ScheduledTask -TaskName 'manual-prebake-wim' -User 'SYSTEM' -RunLevel Highest -Action $action | Out-Null
+Start-ScheduledTask -TaskName 'manual-prebake-wim'
+'MANUAL_PREBAKE_STARTED'
+'@
+$start = $start.Replace('@REVISION@', $revision).Replace('@IDENTITY@', $identity).Replace('@BUILDID@', $buildId)
+if ((Invoke-HostCommand $start) -notmatch '(?m)^MANUAL_PREBAKE_STARTED\s*$') {
+    throw 'Could not start the manual pre-bake task.'
+}
+
+$ip = az vm show -d -g $rg -n $vm --query publicIps -o tsv
+if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($ip)) { throw 'Could not resolve the build host RDP address.' }
+$instructions = @"
+RDP to $ip as nucadmin using the temporary operator password.
+When the job says WAITING_FOR_OPERATOR, open F:\manual-prebake\rdp.txt on the build host for the nested VM credentials and capture trigger.
+If the setting survives redeployment, the workflow will publish resources/WIMs/$buildId.wim and its checksum.
+"@
+# The same instructions appear while the step is running and in the final summary.
+$instructions | Write-Host
+$instructions >> $env:GITHUB_STEP_SUMMARY
+
+$probe = @'
+$ErrorActionPreference = 'Stop'
+$path = 'F:\manual-prebake\status.txt'
+$task = Get-ScheduledTask -TaskName 'manual-prebake-wim'
+if (Test-Path -LiteralPath $path) {
+    $state = (Get-Content -LiteralPath $path -Raw).Trim()
+    if ($state -match '^(PREPARING|WAITING_FOR_OPERATOR|GENERALIZING|CAPTURING|VERIFYING|PUBLISHING|FAILED|PUBLISHED|REVERTED)') {
+        "PREBAKE_STATE=$state"
+        if ($state -match '^(FAILED|PUBLISHED|REVERTED)') { return }
+    }
+}
+if ($task.State -ne 'Running') {
+    $result = (Get-ScheduledTaskInfo -InputObject $task).LastTaskResult
+    if ($result -ne 267009) { "PREBAKE_STOPPED=$result" }
+}
+'@
+$deadline = (Get-Date).AddMinutes(225)
+$refresh = (Get-Date).AddMinutes(20)
+$previous = ''
+while ((Get-Date) -lt $deadline) {
+    if ((Get-Date) -ge $refresh) {
+        & "$PSScriptRoot/az-relogin.ps1"
+        $refresh = (Get-Date).AddMinutes(20)
+    }
+    $output = Invoke-HostCommand $probe
+    if ($output -match '(?m)^PREBAKE_STATE=(.+)$') {
+        $state = $Matches[1].Trim()
+        if ($state -ne $previous) {
+            Write-Host $state
+            $previous = $state
+        }
+        if ($state -match '^(PUBLISHED|REVERTED) (\{.+\})$') {
+            $outcome = $Matches[1]
+            $result = $Matches[2] | ConvertFrom-Json
+            '### Defender status on the fresh VM' >> $env:GITHUB_STEP_SUMMARY
+            "- **Pipeline revision** $revision" >> $env:GITHUB_STEP_SUMMARY
+            '| Check | Tamper Protection | Real-time protection | On-access protection |' >> $env:GITHUB_STEP_SUMMARY
+            '| --- | --- | --- | --- |' >> $env:GITHUB_STEP_SUMMARY
+            foreach ($check in 'afterOobe', 'afterReboot') {
+                $status = $result.$check
+                "| $check | $($status.IsTamperProtected) | $($status.RealTimeProtectionEnabled) | $($status.OnAccessProtectionEnabled) |" >> $env:GITHUB_STEP_SUMMARY
+            }
+            if ($outcome -eq 'PUBLISHED') {
+                "Published resources/WIMs/$buildId.wim and its SHA-256 sidecar." >> $env:GITHUB_STEP_SUMMARY
+            } else {
+                'Tamper Protection turned back on. The captured WIM was discarded.' >> $env:GITHUB_STEP_SUMMARY
+            }
+            return
+        }
+        if ($state -like 'FAILED*') { throw $state }
+    }
+    if ($output -match '(?m)^PREBAKE_STOPPED=(.+)$') { throw "Capture task stopped without publishing (task result $($Matches[1]))." }
+    Start-Sleep -Seconds 30
+}
+throw 'Timed out waiting for capture and validation.'
