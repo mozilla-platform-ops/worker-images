@@ -1,0 +1,71 @@
+name: Windows HW Manual Pre-bake WIM
+run-name: Windows 11 24H2 manual pre-bake WIM test
+
+on:
+  workflow_dispatch:
+    inputs:
+      rdp_source_ip:
+        description: Operator IPv4 egress address for RDP
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-hw-manual-prebake
+  cancel-in-progress: false
+
+jobs:
+  capture:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 285
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      RESOURCE_GROUP: rg-central-us-hardware-imaging
+      VM_NAME: win-hw-prebake-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify User Access
+        uses: ./.github/actions/check-workerimages-user-authorization
+      - name: Check out the test implementation
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: bug2104457-manual-prebake-wim
+          path: test-pipeline
+          persist-credentials: false
+      - name: Azure Login
+        id: azure
+        uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5 # v2.3.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID_FXCI }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID_UNTRUSTED }}
+      - name: Create operator build host
+        id: create
+        shell: pwsh
+        timeout-minutes: 45
+        working-directory: test-pipeline
+        env:
+          RDP_SOURCE_IP: ${{ inputs.rdp_source_ip }}
+          WIN_HW_WIM_OPERATOR_PASSWORD: ${{ secrets.WIN_HW_WIM_OPERATOR_PASSWORD }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:RDP_SOURCE_IP)) { throw 'An operator source IP is required.' }
+          ./ci/win-hw-wim-vm.ps1 -Action create -VmName $env:VM_NAME -ResourceGroup $env:RESOURCE_GROUP -RdpSourceIp $env:RDP_SOURCE_IP
+      - name: Capture and verify the pre-bake WIM
+        shell: pwsh
+        timeout-minutes: 230
+        working-directory: test-pipeline
+        run: ./ci/kickoff-manual-prebake-wim.ps1
+      - name: Destroy temporary build host
+        if: always() && steps.azure.outcome == 'success' && steps.create.outcome != 'skipped'
+        shell: pwsh
+        working-directory: test-pipeline
+        env:
+          RDP_SOURCE_IP: ${{ inputs.rdp_source_ip }}
+        run: ./ci/win-hw-wim-vm.ps1 -Action destroy -VmName $env:VM_NAME -ResourceGroup $env:RESOURCE_GROUP -RdpSourceIp $env:RDP_SOURCE_IP
