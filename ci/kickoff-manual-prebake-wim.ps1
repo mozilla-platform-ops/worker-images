@@ -15,8 +15,15 @@ $identity = az identity show -g $rg -n id-central-us-hardware-imaging-builder --
 if ($LASTEXITCODE -ne 0 -or $identity -notmatch '^[0-9a-f-]{36}$') { throw 'Could not resolve the build identity.' }
 
 function Invoke-HostCommand([string] $Script) {
-    $output = az vm run-command invoke -g $rg -n $vm --command-id RunPowerShellScript --scripts $Script --query 'value[0].message' -o tsv
-    if ($LASTEXITCODE -ne 0) { throw 'Azure VM Run Command failed.' }
+    $arguments = @('vm', 'run-command', 'invoke', '-g', $rg, '-n', $vm,
+        '--command-id', 'RunPowerShellScript', '--scripts', $Script, '--query', 'value[0].message', '-o', 'tsv')
+    $output = az @arguments 2>&1
+    if ($LASTEXITCODE -ne 0 -and ($output -join "`n") -match 'AADSTS700024|ExpiredAuthenticationToken') {
+        # Authentication failed before Azure could run the script.
+        & "$PSScriptRoot/az-relogin.ps1"
+        $output = az @arguments 2>&1
+    }
+    if ($LASTEXITCODE -ne 0) { throw "Azure VM Run Command failed: $($output -join "`n")" }
     return ($output -join "`n")
 }
 
@@ -41,10 +48,12 @@ if ((Invoke-HostCommand $start) -notmatch '(?m)^MANUAL_PREBAKE_STARTED\s*$') {
     throw 'Could not start the manual pre-bake task.'
 }
 
-$ip = az vm show -d -g $rg -n $vm --query publicIps -o tsv
-if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($ip)) { throw 'Could not resolve the build host RDP address.' }
+$hostJson = az vm show -d -g $rg -n $vm --query '{ip:publicIps,id:id}' -o json
+if ($LASTEXITCODE -ne 0) { throw 'Could not look up the build host.' }
+$buildHost = $hostJson | ConvertFrom-Json
+if (-not $buildHost.ip -or -not $buildHost.id) { throw 'Could not resolve the build host RDP address or resource ID.' }
 $instructions = @"
-RDP to $ip as nucadmin using the temporary operator password.
+RDP to $($buildHost.ip) as nucadmin using the temporary operator password.
 When the job says WAITING_FOR_OPERATOR, open F:\manual-prebake\rdp.txt on the build host for the nested VM credentials and capture trigger.
 If the setting survives redeployment, the workflow will publish resources/WIMs/$buildId.wim and its checksum.
 "@
@@ -69,12 +78,14 @@ if ($task.State -ne 'Running') {
 }
 '@
 $deadline = (Get-Date).AddMinutes(225)
-$refresh = (Get-Date).AddMinutes(20)
+# GitHub's OIDC assertion expires after five minutes, even when Azure caches an access token.
+$refresh = (Get-Date).AddMinutes(3)
 $previous = ''
+$publishedPhase = ''
 while ((Get-Date) -lt $deadline) {
     if ((Get-Date) -ge $refresh) {
         & "$PSScriptRoot/az-relogin.ps1"
-        $refresh = (Get-Date).AddMinutes(20)
+        $refresh = (Get-Date).AddMinutes(3)
     }
     $output = Invoke-HostCommand $probe
     if ($output -match '(?m)^PREBAKE_STATE=(.+)$') {
@@ -82,6 +93,13 @@ while ((Get-Date) -lt $deadline) {
         if ($state -ne $previous) {
             Write-Host $state
             $previous = $state
+        }
+        $phase = ($state -split ' ', 2)[0]
+        if ($phase -ne $publishedPhase) {
+            # Publish only the phase so operators can read it without invoking Run Command.
+            az tag update --resource-id $buildHost.id --operation Merge --tags "manual-prebake-state=$phase" --output none
+            if ($LASTEXITCODE -eq 0) { $publishedPhase = $phase }
+            else { Write-Warning 'Could not publish the pre-bake phase to the build host tag.' }
         }
         if ($state -match '^(PUBLISHED|REVERTED) (\{.+\})$') {
             $outcome = $Matches[1]
