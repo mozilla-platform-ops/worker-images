@@ -73,7 +73,7 @@ if ($Action -eq 'create') {
             --source-address-prefixes "$RdpSourceIp/32" --output none
         Az network nsg rule create -g $ResourceGroup --nsg-name $nsg -n deny-other-rdp --priority 210 `
             --direction Inbound --access Deny --protocol Tcp --destination-port-ranges 3389 `
-            --source-address-prefixes '*' --output none
+            --source-address-prefixes '0.0.0.0/0' --output none
         $networkArgs = @('--public-ip-address', "$VmName-rdp", '--public-ip-sku', 'Standard', '--nsg', $nsg)
     }
 
