@@ -15,34 +15,47 @@ function Publish-State([string] $Message) {
     Set-Content -LiteralPath (Join-Path $root 'status.txt') -Value $Message -Encoding ASCII
 }
 
-function Wait-DefenderStatus([datetime] $PreviousBoot) {
-    $deadline = (Get-Date).AddMinutes(15)
+function Wait-DefenderStatus([string] $Check, [datetime] $PreviousBoot) {
+    $deadline = (Get-Date).AddMinutes(20)
+    $previousReason = ''
     do {
+        $status = $null
         try {
             $status = Invoke-Command -VMName $verifyVm -Credential $verifyCredential -ScriptBlock {
                 $ErrorActionPreference = 'Stop'
                 $setup = Get-ItemPropertyValue 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Setup\State' ImageState
-                if ($setup -ne 'IMAGE_STATE_COMPLETE') { return }
-                $defender = Get-MpComputerStatus
+                if ($setup -ne 'IMAGE_STATE_COMPLETE') { return [pscustomobject]@{ Reason = 'Windows setup is incomplete' } }
+                try { $defender = Get-MpComputerStatus }
+                catch { return [pscustomobject]@{ Reason = 'Defender status is unavailable' } }
                 [pscustomobject]@{
+                    Reason = $null
                     BootTime = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime
                     IsTamperProtected = $defender.IsTamperProtected
                     RealTimeProtectionEnabled = $defender.RealTimeProtectionEnabled
                     OnAccessProtectionEnabled = $defender.OnAccessProtectionEnabled
                 }
             }
-            if ($status.BootTime -gt $PreviousBoot -and
-                $status.IsTamperProtected -is [bool] -and
-                $status.RealTimeProtectionEnabled -is [bool] -and
-                $status.OnAccessProtectionEnabled -is [bool]) { return $status }
         } catch {
-            # PowerShell Direct and Defender take time to start after OOBE and reboot.
+            # Error IDs distinguish remoting and guest errors without logging guest exception text.
+            $status = [pscustomobject]@{ Reason = "Guest probe failed ($($_.FullyQualifiedErrorId -replace '[^\w.,-]', ''))" }
+        }
+        $reason = if (-not $status) { 'Guest probe returned no data' }
+        elseif ($status.Reason) { $status.Reason }
+        elseif ($status.BootTime -isnot [datetime] -or $status.BootTime -le $PreviousBoot) { 'Waiting for a new Windows boot' }
+        elseif ($status.IsTamperProtected -isnot [bool] -or $status.RealTimeProtectionEnabled -isnot [bool] -or
+            $status.OnAccessProtectionEnabled -isnot [bool]) { 'Defender status is incomplete' }
+        else { return $status }
+        if ($reason -ne $previousReason) {
+            Publish-State "VERIFYING ($Check, $reason)"
+            $previousReason = $reason
         }
         Start-Sleep -Seconds 10
     } while ((Get-Date) -lt $deadline)
-    throw 'The validation guest did not report Defender status after setup or reboot.'
+    $script:verificationFailure = "$Check timed out: $previousReason"
+    throw 'The validation guest did not report Defender status.'
 }
 
+$verificationFailure = ''
 Publish-State 'PREPARING'
 try {
     $imageRoot = Split-Path -Parent $PSScriptRoot
@@ -202,12 +215,13 @@ try {
     & "$PSScriptRoot\register-base-vm.ps1" -VmName $verifyVm -Vhdx $verifyDisk -SwitchName 'wim-nat'
     Disconnect-VMNetworkAdapter -VMName $verifyVm
     Start-VM -Name $verifyVm
-    $first = Wait-DefenderStatus ([datetime]::MinValue)
+    $first = Wait-DefenderStatus 'after OOBE' ([datetime]::MinValue)
+    Publish-State 'VERIFYING (restarting validation guest)'
     Invoke-Command -VMName $verifyVm -Credential $verifyCredential -ScriptBlock {
         shutdown.exe /r /t 5
         if ($LASTEXITCODE) { throw 'Could not restart the validation guest.' }
     }
-    $reboot = Wait-DefenderStatus $first.BootTime
+    $reboot = Wait-DefenderStatus 'after reboot' $first.BootTime
     $result = [ordered]@{
         afterOobe = $first | Select-Object IsTamperProtected, RealTimeProtectionEnabled, OnAccessProtectionEnabled
         afterReboot = $reboot | Select-Object IsTamperProtected, RealTimeProtectionEnabled, OnAccessProtectionEnabled
@@ -222,6 +236,7 @@ try {
     Publish-State "PUBLISHED $result"
 } catch {
     # Avoid streaming diagnostics from guest setup commands that could contain credentials.
-    Publish-State "FAILED (line $($_.InvocationInfo.ScriptLineNumber), $($_.Exception.GetType().Name))"
+    if ($verificationFailure) { Publish-State "FAILED ($verificationFailure)" }
+    else { Publish-State "FAILED (line $($_.InvocationInfo.ScriptLineNumber), $($_.Exception.GetType().Name))" }
     exit 1
 }
