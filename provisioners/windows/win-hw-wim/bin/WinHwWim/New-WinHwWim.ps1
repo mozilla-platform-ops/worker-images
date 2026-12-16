@@ -445,13 +445,22 @@ sbom_path        = "$($sbomMd -replace '\\','/')"
         # channels are gone. Dump the guest's recent event log plus a few boot/servicing
         # signals into $wdLog, which is streamed to the GH job.
         function Get-GuestSnapshot {
+            param([switch] $RetryNetworkSetup)
             # PSAvoidUsingConvertToSecureStringWithPlainText is unavoidable here: PSCredential
             # needs a SecureString and this is the build-scoped packer password, which is
             # already plaintext in the generated pkrvars file (same pattern as OS-deploy.ps1).
             # It never leaves the build VM and dies with it.
             $cred = New-Object System.Management.Automation.PSCredential(
                 $guestUser, (ConvertTo-SecureString $guestPass -AsPlainText -Force))
-            Invoke-Command -VMName $vm -Credential $cred -ErrorAction Stop -ScriptBlock {
+            Invoke-Command -VMName $vm -Credential $cred -ErrorAction Stop -ArgumentList ([bool]$RetryNetworkSetup) -ScriptBlock {
+                param([bool] $RetryNetworkSetup)
+                if ($RetryNetworkSetup) {
+                    $setup = 'C:\Windows\Setup\Scripts\set-bake-network.ps1'
+                    if (-not (Test-Path -LiteralPath $setup)) { throw 'The bake network setup script is missing.' }
+                    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $setup | Out-Null
+                    if ($LASTEXITCODE -ne 0) { throw "Bake network setup failed (exit $LASTEXITCODE)." }
+                }
+                Get-Content -LiteralPath 'C:\Windows\Temp\bake-network.log' -Tail 6 -ErrorAction SilentlyContinue
                 $os = Get-CimInstance Win32_OperatingSystem
                 "uptime: booted $($os.LastBootUpTime) (now $(Get-Date))"
                 $pending = @(
@@ -505,6 +514,7 @@ sbom_path        = "$($sbomMd -replace '\\','/')"
         $lastSize     = -1
         $lastGrowth   = [DateTime]::UtcNow
         $snapshots    = 0
+        $networkSetupRetried = $false
         while ($true) {
             if ((Test-Path $log) -and (Select-String -Path $log -Pattern 'WIM-WATCHDOG-STOP' -SimpleMatch -Quiet)) {
                 Write-Wd 'sysprep marker seen; hands off from here (the /shutdown is expected)'
@@ -536,7 +546,13 @@ sbom_path        = "$($sbomMd -replace '\\','/')"
                     # ${...} around the trailing var: "$maxSnapshots:" parses the ':' as a
                     # scope/drive separator and fails at parse time.
                     Write-Wd "no Packer output for $([int]($stallSec / 60)) min and the VM is Running - PowerShell Direct snapshot $snapshots/${maxSnapshots}:"
-                    try { Get-GuestSnapshot | ForEach-Object { Write-Wd "  $_" } }
+                    $lastPackerLine = Get-Content -LiteralPath $log -Tail 8 | Where-Object { $_.Trim() } | Select-Object -Last 1
+                    $retryNetwork = -not $networkSetupRetried -and ($lastPackerLine -match 'Waiting for WinRM to become available')
+                    try {
+                        if ($retryNetwork) { Write-Wd 'Retrying initial bake network setup over PowerShell Direct' }
+                        Get-GuestSnapshot -RetryNetworkSetup:$retryNetwork | ForEach-Object { Write-Wd "  $_" }
+                        if ($retryNetwork) { $networkSetupRetried = $true }
+                    }
                     catch {
                         # Itself diagnostic: 'credential invalid' means the guest is mid-boot
                         # or the account is gone, not that PS Direct is broken.
