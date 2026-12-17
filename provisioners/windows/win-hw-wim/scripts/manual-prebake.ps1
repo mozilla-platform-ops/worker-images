@@ -48,8 +48,8 @@ function Get-GeneralizationFailure([string] $DiskPath) {
     }
 }
 
-function Wait-DefenderStatus([string] $Check, [datetime] $PreviousBoot) {
-    $deadline = (Get-Date).AddMinutes(20)
+function Wait-DefenderStatus([string] $Check, [datetime] $PreviousBoot, [int] $TimeoutMinutes) {
+    $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
     $previousReason = ''
     do {
         $status = $null
@@ -57,7 +57,9 @@ function Wait-DefenderStatus([string] $Check, [datetime] $PreviousBoot) {
             $status = Invoke-Command -VMName $verifyVm -Credential $verifyCredential -ScriptBlock {
                 $ErrorActionPreference = 'Stop'
                 $setup = Get-ItemPropertyValue 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Setup\State' ImageState
-                if ($setup -ne 'IMAGE_STATE_COMPLETE') { return [pscustomobject]@{ Reason = 'Windows setup is incomplete' } }
+                if ($setup -ne 'IMAGE_STATE_COMPLETE') {
+                    return [pscustomobject]@{ Reason = "Windows setup ImageState=$($setup -replace '[^A-Z0-9_]', '')" }
+                }
                 try { $defender = Get-MpComputerStatus }
                 catch { return [pscustomobject]@{ Reason = 'Defender status is unavailable' } }
                 [pscustomobject]@{
@@ -84,7 +86,7 @@ function Wait-DefenderStatus([string] $Check, [datetime] $PreviousBoot) {
         }
         Start-Sleep -Seconds 10
     } while ((Get-Date) -lt $deadline)
-    $script:failureDetail = "$Check timed out: $previousReason"
+    $script:failureDetail = "$Check timed out after $TimeoutMinutes minutes: $previousReason"
     throw 'The validation guest did not report Defender status.'
 }
 
@@ -103,7 +105,7 @@ try {
         throw 'Unexpected edition at raw WIM index 3.'
     }
     $user = 'wimoperator'
-    $password = 'Aa1!' + [guid]::NewGuid().ToString('N')
+    $password = 'Aa1!' + [guid]::NewGuid().ToString('N').Substring(0, 16)
     $credential = [pscredential]::new($user, (ConvertTo-SecureString $password -AsPlainText -Force))
     $vhdx = Join-Path $root 'guest\base.vhdx'
     $prepare = @{SourceWim=$basePath; Index=3; OutVhdx=$vhdx; WinRMUser=$user; WinRMPassword=$password; ComputerName=$vm; PowerShellDirectOnly=$true; ManualLogon=$true}
@@ -239,6 +241,10 @@ try {
         throw 'Unexpected edition or index in the captured base WIM.'
     }
 
+    Publish-State 'PUBLISHING (unvalidated capture)'
+    & "$PSScriptRoot\upload-wim.ps1" -Wim $outWim -Account $storage.account -Container $storage.base_container -BlobName "WIMs/$BuildId.wim"
+    New-Item -ItemType File -Path (Join-Path $root 'candidate-published') | Out-Null
+
     Publish-State 'VERIFYING'
     $verifyVm = 'prebake-verify'
     $verifyUser = 'wimverify'
@@ -250,13 +256,13 @@ try {
     & "$PSScriptRoot\register-base-vm.ps1" -VmName $verifyVm -Vhdx $verifyDisk -SwitchName 'wim-nat'
     Disconnect-VMNetworkAdapter -VMName $verifyVm
     Start-VM -Name $verifyVm
-    $first = Wait-DefenderStatus 'after OOBE' ([datetime]::MinValue)
+    $first = Wait-DefenderStatus 'after OOBE' ([datetime]::MinValue) 20
     Publish-State 'VERIFYING (restarting validation guest)'
     Invoke-Command -VMName $verifyVm -Credential $verifyCredential -ScriptBlock {
         shutdown.exe /r /t 5
         if ($LASTEXITCODE) { throw 'Could not restart the validation guest.' }
     }
-    $reboot = Wait-DefenderStatus 'after reboot' $first.BootTime
+    $reboot = Wait-DefenderStatus 'after reboot' $first.BootTime 45
     $result = [ordered]@{
         afterOobe = $first | Select-Object IsTamperProtected, RealTimeProtectionEnabled, OnAccessProtectionEnabled
         afterReboot = $reboot | Select-Object IsTamperProtected, RealTimeProtectionEnabled, OnAccessProtectionEnabled
@@ -265,10 +271,7 @@ try {
         Publish-State "REVERTED $result"
         return
     }
-    $blob = "WIMs/$BuildId.wim"
-    Publish-State "PUBLISHING $result"
-    & "$PSScriptRoot\upload-wim.ps1" -Wim $outWim -Account $storage.account -Container $storage.base_container -BlobName $blob
-    Publish-State "PUBLISHED $result"
+    Publish-State "VALIDATED $result"
 } catch {
     # Avoid streaming diagnostics from guest setup commands that could contain credentials.
     if ($failureDetail) { Publish-State "FAILED ($failureDetail)" }

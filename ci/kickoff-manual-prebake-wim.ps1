@@ -55,7 +55,7 @@ if (-not $buildHost.ip -or -not $buildHost.id) { throw 'Could not resolve the bu
 $instructions = @"
 RDP to $($buildHost.ip) as nucadmin using the temporary operator password.
 When the job says WAITING_FOR_OPERATOR, open F:\manual-prebake\console.txt on the build host for VMConnect instructions, guest credentials, and the capture trigger.
-If the setting survives redeployment, the workflow will publish resources/WIMs/$buildId.wim and its checksum.
+The workflow uploads resources/WIMs/$buildId.wim and its checksum before booting the validation VM.
 "@
 # The same instructions appear while the step is running and in the final summary.
 $instructions | Write-Host
@@ -65,11 +65,12 @@ $probe = @'
 $ErrorActionPreference = 'Stop'
 $path = 'F:\manual-prebake\status.txt'
 $task = Get-ScheduledTask -TaskName 'manual-prebake-wim'
+if (Test-Path -LiteralPath 'F:\manual-prebake\candidate-published') { 'PREBAKE_CANDIDATE_UPLOADED' }
 if (Test-Path -LiteralPath $path) {
     $state = (Get-Content -LiteralPath $path -Raw).Trim()
-    if ($state -match '^(PREPARING|WAITING_FOR_OPERATOR|GENERALIZING|CAPTURING|VERIFYING|PUBLISHING|FAILED|PUBLISHED|REVERTED)') {
+    if ($state -match '^(PREPARING|WAITING_FOR_OPERATOR|GENERALIZING|CAPTURING|VERIFYING|PUBLISHING|FAILED|VALIDATED|REVERTED)') {
         "PREBAKE_STATE=$state"
-        if ($state -match '^(FAILED|PUBLISHED|REVERTED)') { return }
+        if ($state -match '^(FAILED|VALIDATED|REVERTED)') { return }
     }
 }
 if ($task.State -ne 'Running') {
@@ -82,12 +83,19 @@ $deadline = (Get-Date).AddMinutes(225)
 $refresh = (Get-Date).AddMinutes(3)
 $previous = ''
 $publishedPhase = ''
+$reportedCandidate = $false
 while ((Get-Date) -lt $deadline) {
     if ((Get-Date) -ge $refresh) {
         & "$PSScriptRoot/az-relogin.ps1"
         $refresh = (Get-Date).AddMinutes(3)
     }
     $output = Invoke-HostCommand $probe
+    if (-not $reportedCandidate -and $output -match '(?m)^PREBAKE_CANDIDATE_UPLOADED\s*$') {
+        $artifact = "Available for troubleshooting: resources/WIMs/$buildId.wim and its SHA-256 sidecar."
+        $artifact | Write-Host
+        $artifact >> $env:GITHUB_STEP_SUMMARY
+        $reportedCandidate = $true
+    }
     if ($output -match '(?m)^PREBAKE_STATE=(.+)$') {
         $state = $Matches[1].Trim()
         if ($state -ne $previous) {
@@ -101,7 +109,7 @@ while ((Get-Date) -lt $deadline) {
             if ($LASTEXITCODE -eq 0) { $publishedPhase = $phase }
             else { Write-Warning 'Could not publish the pre-bake phase to the build host tag.' }
         }
-        if ($state -match '^(PUBLISHED|REVERTED) (\{.+\})$') {
+        if ($state -match '^(VALIDATED|REVERTED) (\{.+\})$') {
             $outcome = $Matches[1]
             $result = $Matches[2] | ConvertFrom-Json
             '### Defender status on the fresh VM' >> $env:GITHUB_STEP_SUMMARY
@@ -112,16 +120,20 @@ while ((Get-Date) -lt $deadline) {
                 $status = $result.$check
                 "| $check | $($status.IsTamperProtected) | $($status.RealTimeProtectionEnabled) | $($status.OnAccessProtectionEnabled) |" >> $env:GITHUB_STEP_SUMMARY
             }
-            if ($outcome -eq 'PUBLISHED') {
-                "Published resources/WIMs/$buildId.wim and its SHA-256 sidecar." >> $env:GITHUB_STEP_SUMMARY
-            } else {
-                'Tamper Protection turned back on. The captured WIM was discarded.' >> $env:GITHUB_STEP_SUMMARY
+            if ($outcome -eq 'REVERTED') {
+                $failure = 'Validation failed: Tamper Protection turned back on. The captured WIM remains available for troubleshooting.'
+                $failure >> $env:GITHUB_STEP_SUMMARY
+                throw $failure
             }
+            'Validation passed after Windows setup and reboot.' >> $env:GITHUB_STEP_SUMMARY
             return
         }
-        if ($state -like 'FAILED*') { throw $state }
+        if ($state -like 'FAILED*') {
+            $state >> $env:GITHUB_STEP_SUMMARY
+            throw $state
+        }
     }
-    if ($output -match '(?m)^PREBAKE_STOPPED=(.+)$') { throw "Capture task stopped without publishing (task result $($Matches[1]))." }
+    if ($output -match '(?m)^PREBAKE_STOPPED=(.+)$') { throw "Capture task stopped before validation ended (task result $($Matches[1]))." }
     Start-Sleep -Seconds 30
 }
 throw 'Timed out waiting for capture and validation.'
