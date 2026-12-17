@@ -63,7 +63,8 @@ param(
     [string] $WinRMUser = 'packer',
     [Parameter(Mandatory)] [string] $WinRMPassword,
     [string] $ComputerName = 'nuc-bake',
-    [switch] $PowerShellDirectOnly
+    [switch] $PowerShellDirectOnly,
+    [switch] $ManualLogon
 )
 
 $ErrorActionPreference = 'Stop'
@@ -182,11 +183,17 @@ try {
     $xml = $xml.Replace('@@WINRM_USER@@',     $WinRMUser)
     $xml = $xml.Replace('@@WINRM_PASSWORD@@', $WinRMPassword)
     $xml = $xml.Replace('@@COMPUTERNAME@@',   $ComputerName)
-    if ($PowerShellDirectOnly) {
-        # Hyper-V administration does not need the WinRM listener or remote admin token policy.
+    if ($PowerShellDirectOnly -or $ManualLogon) {
         [xml] $answer = $xml
-        $networkSetup = "//*[local-name()='FirstLogonCommands' or (local-name()='RunSynchronousCommand' and contains(., 'LocalAccountTokenFilterPolicy'))]"
-        foreach ($node in @($answer.SelectNodes($networkSetup))) { $null = $node.ParentNode.RemoveChild($node) }
+        if ($PowerShellDirectOnly) {
+            # Hyper-V administration does not need the WinRM listener or remote admin token policy.
+            $networkSetup = "//*[local-name()='FirstLogonCommands' or (local-name()='RunSynchronousCommand' and contains(., 'LocalAccountTokenFilterPolicy'))]"
+            foreach ($node in @($answer.SelectNodes($networkSetup))) { $null = $node.ParentNode.RemoveChild($node) }
+        }
+        if ($ManualLogon) {
+            $autoLogon = $answer.SelectSingleNode("//*[local-name()='AutoLogon']")
+            if ($autoLogon) { $null = $autoLogon.ParentNode.RemoveChild($autoLogon) }
+        }
         $xml = $answer.OuterXml
     }
     $panther = 'W:\Windows\Panther'

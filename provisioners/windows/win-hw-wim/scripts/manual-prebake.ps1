@@ -73,7 +73,7 @@ try {
     $password = 'Aa1!' + [guid]::NewGuid().ToString('N')
     $credential = [pscredential]::new($user, (ConvertTo-SecureString $password -AsPlainText -Force))
     $vhdx = Join-Path $root 'guest\base.vhdx'
-    $prepare = @{SourceWim=$basePath; Index=3; OutVhdx=$vhdx; WinRMUser=$user; WinRMPassword=$password; ComputerName=$vm; PowerShellDirectOnly=$true}
+    $prepare = @{SourceWim=$basePath; Index=3; OutVhdx=$vhdx; WinRMUser=$user; WinRMPassword=$password; ComputerName=$vm; PowerShellDirectOnly=$true; ManualLogon=$true}
     & "$PSScriptRoot\prepare-base-vhdx.ps1" @prepare
     & "$PSScriptRoot\register-base-vm.ps1" -VmName $vm -Vhdx $vhdx -SwitchName 'wim-nat'
     Start-VM -Name $vm
@@ -82,37 +82,19 @@ try {
     $guestReady = $false
     while ((Get-Date) -lt $deadline -and -not $guestReady) {
         try {
-            $guestReady = Invoke-Command -VMName $vm -Credential $credential -ScriptBlock {
-                $ErrorActionPreference = 'Stop'
-                if (-not (Get-NetIPAddress -IPAddress '192.168.234.10' -ErrorAction SilentlyContinue)) {
-                    $nic = @(Get-NetAdapter | Where-Object Status -eq 'Up')
-                    if ($nic.Count -ne 1) { return $false }
-                    New-NetIPAddress -InterfaceIndex $nic[0].ifIndex -IPAddress '192.168.234.10' -PrefixLength 24 | Out-Null
-                }
-                $wl = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
-                Set-ItemProperty $wl AutoAdminLogon '0'
-                Remove-ItemProperty $wl DefaultPassword -ErrorAction SilentlyContinue
-                $ts = 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server'
-                Set-ItemProperty $ts fDenyTSConnections 0
-                Set-ItemProperty "$ts\WinStations\RDP-Tcp" UserAuthentication 1
-                if (-not (Get-NetFirewallRule -Name 'ManualPrebakeRdp' -ErrorAction SilentlyContinue)) {
-                    $rule = @{Name='ManualPrebakeRdp'; DisplayName='Manual pre-bake RDP'; Direction='Inbound'; Action='Allow'; Protocol='TCP'; LocalPort=3389; RemoteAddress='192.168.234.1'}
-                    New-NetFirewallRule @rule | Out-Null
-                }
-                Start-Service TermService
-                return $true
-            }
+            $guestReady = Invoke-Command -VMName $vm -Credential $credential -ErrorAction Stop -ScriptBlock { $true }
         } catch {
             # PowerShell Direct is unavailable until unattended setup creates the account.
             $guestReady = $false
         }
         if (-not $guestReady) { Start-Sleep -Seconds 10 }
     }
-    if (-not $guestReady) { throw 'Nested VM did not become ready for RDP.' }
+    if (-not $guestReady) { throw 'The nested VM did not accept the operator credentials.' }
 
-    $handoff = Join-Path $root 'rdp.txt'
+    $handoff = Join-Path $root 'console.txt'
     @(
-        'From the build host, run mstsc.exe /v:192.168.234.10.'
+        "From an elevated PowerShell on the build host, run vmconnect.exe localhost $vm."
+        'Use Basic Session Mode and sign in manually.'
         "Guest user: .\$user"
         "Guest password: $password"
         'Turn off Tamper Protection in Windows Security inside the guest.'
@@ -175,12 +157,6 @@ try {
             Get-ChildItem -LiteralPath $dir -Recurse -File |
                 Where-Object Name -in 'unattend.xml', 'autounattend.xml' | Remove-Item -Force
         }
-        Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server' fDenyTSConnections 1
-        Remove-NetFirewallRule -Name 'ManualPrebakeRdp'
-        $ip = Get-NetIPAddress -IPAddress '192.168.234.10'
-        $ip | Remove-NetIPAddress -Confirm:$false
-        Set-NetIPInterface -InterfaceIndex $ip.InterfaceIndex -AddressFamily IPv4 -Dhcp Enabled
-        Set-DnsClientServerAddress -InterfaceIndex $ip.InterfaceIndex -ResetServerAddresses
         & "$env:SystemRoot\System32\Sysprep\Sysprep.exe" /generalize /oobe /shutdown /quiet
         if ($LASTEXITCODE) { throw "Sysprep exit code: $LASTEXITCODE" }
     }
