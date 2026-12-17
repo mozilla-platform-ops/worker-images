@@ -15,6 +15,39 @@ function Publish-State([string] $Message) {
     Set-Content -LiteralPath (Join-Path $root 'status.txt') -Value $Message -Encoding ASCII
 }
 
+function Get-GeneralizationFailure([string] $DiskPath) {
+    $mounted = $false
+    try {
+        if ((Get-VM -Name $vm).State -ne 'Off') {
+            # This guest is discarded after a timeout. Its disk cannot be mounted while it runs.
+            Stop-VM -Name $vm -TurnOff -Force
+        }
+        $disk = Mount-VHD -Path $DiskPath -ReadOnly -Passthru
+        $mounted = $true
+        $volume = $disk | Get-Disk | Get-Partition | Where-Object {
+            $_.DriveLetter -and (Test-Path ("$($_.DriveLetter):\Windows\System32\ntoskrnl.exe"))
+        } | Select-Object -First 1
+        if (-not $volume) { return 'Windows volume unavailable' }
+        $windows = "$($volume.DriveLetter):\Windows"
+        $journal = Join-Path $windows 'Temp\manual-prebake-generalize.txt'
+        $phase = if (Test-Path -LiteralPath $journal) { Get-Content -LiteralPath $journal -Tail 1 }
+        if (-not $phase) { $phase = 'SYSTEM task wrote no checkpoint' }
+        $log = Join-Path $windows 'System32\Sysprep\Panther\setuperr.log'
+        $errors = if (Test-Path -LiteralPath $log) {
+            # Report operation names and codes without publishing raw setup logs.
+            Get-Content -LiteralPath $log -Tail 12 | ForEach-Object {
+                [regex]::Matches($_, '\bSYSPRP\s+[\w.]+|\b0x[0-9a-fA-F]+\b') | ForEach-Object Value
+            } | Select-Object -Unique
+        }
+        if ($errors) { return "$phase, Sysprep errors: $($errors -join ' ')" }
+        return $phase
+    } catch {
+        return "offline diagnostics unavailable ($($_.Exception.GetType().Name))"
+    } finally {
+        if ($mounted) { Dismount-VHD -Path $DiskPath -ErrorAction SilentlyContinue }
+    }
+}
+
 function Wait-DefenderStatus([string] $Check, [datetime] $PreviousBoot) {
     $deadline = (Get-Date).AddMinutes(20)
     $previousReason = ''
@@ -51,11 +84,11 @@ function Wait-DefenderStatus([string] $Check, [datetime] $PreviousBoot) {
         }
         Start-Sleep -Seconds 10
     } while ((Get-Date) -lt $deadline)
-    $script:verificationFailure = "$Check timed out: $previousReason"
+    $script:failureDetail = "$Check timed out: $previousReason"
     throw 'The validation guest did not report Defender status.'
 }
 
-$verificationFailure = ''
+$failureDetail = ''
 Publish-State 'PREPARING'
 try {
     $imageRoot = Split-Path -Parent $PSScriptRoot
@@ -76,6 +109,7 @@ try {
     $prepare = @{SourceWim=$basePath; Index=3; OutVhdx=$vhdx; WinRMUser=$user; WinRMPassword=$password; ComputerName=$vm; PowerShellDirectOnly=$true; ManualLogon=$true}
     & "$PSScriptRoot\prepare-base-vhdx.ps1" @prepare
     & "$PSScriptRoot\register-base-vm.ps1" -VmName $vm -Vhdx $vhdx -SwitchName 'wim-nat'
+    Disconnect-VMNetworkAdapter -VMName $vm
     Start-VM -Name $vm
 
     $deadline = (Get-Date).AddMinutes(25)
@@ -110,7 +144,7 @@ try {
         if (-not (Test-Path -LiteralPath $marker)) { Start-Sleep -Seconds 5; continue }
         Remove-Item -LiteralPath $marker
         try {
-            $confirmed = Invoke-Command -VMName $vm -Credential $credential -ScriptBlock {
+            $blocker = Invoke-Command -VMName $vm -Credential $credential -ScriptBlock {
                 $ErrorActionPreference = 'Stop'
                 $sessions = & {
                     # quser writes to stderr when no sessions exist.
@@ -120,57 +154,82 @@ try {
                 if ($LASTEXITCODE -ne 0 -and ($sessions -join "`n").Trim() -ne 'No User exists for *') {
                     throw 'Could not query guest user sessions.'
                 }
-                if ($sessions -match '(?i)\bwimoperator\s') { return $false }
+                if ($sessions -match '(?i)\bwimoperator\s') { return 'sign out of the nested guest' }
                 $status = Get-MpComputerStatus
-                return ($status.IsTamperProtected -is [bool] -and -not $status.IsTamperProtected)
+                if ($status.IsTamperProtected -isnot [bool]) { return 'Defender status unavailable' }
+                if ($status.IsTamperProtected) { return 'turn off Tamper Protection in the nested guest' }
             }
         } catch {
-            Publish-State 'WAITING_FOR_OPERATOR (Defender status unavailable)'
-            continue
+            $blocker = "guest check failed ($($_.FullyQualifiedErrorId -replace '[^\w.,-]', ''))"
         }
-        if (-not $confirmed) { Publish-State 'WAITING_FOR_OPERATOR (turn Tamper Protection off and sign out of the guest)' }
+        $confirmed = -not $blocker
+        if ($blocker) { Publish-State "WAITING_FOR_OPERATOR ($blocker)" }
     }
     if (-not $confirmed) { throw 'Timed out waiting for the capture trigger and Tamper Protection off.' }
     Remove-Item -LiteralPath $handoff
-    Publish-State 'GENERALIZING'
-
     # Remove the operator account/profile from a SYSTEM task after PowerShell Direct disconnects.
     $cleanup = {
         $ErrorActionPreference = 'Stop'
-        $user = Get-LocalUser -Name 'wimoperator'
-        $sid = $user.SID.Value
-        $profile = Get-CimInstance Win32_UserProfile -Filter "SID='$sid'"
-        for ($i = 0; $profile -and $profile.Loaded -and $i -lt 24; $i++) {
-            Start-Sleep -Seconds 5
+        $journal = Join-Path $env:SystemRoot 'Temp\manual-prebake-generalize.txt'
+        $phase = 'checking operator profile'
+        try {
+            Add-Content -LiteralPath $journal -Value $phase
+            $user = Get-LocalUser -Name 'wimoperator'
+            $sid = $user.SID.Value
             $profile = Get-CimInstance Win32_UserProfile -Filter "SID='$sid'"
+            for ($i = 0; $profile -and $profile.Loaded -and $i -lt 24; $i++) {
+                Start-Sleep -Seconds 5
+                $profile = Get-CimInstance Win32_UserProfile -Filter "SID='$sid'"
+            }
+            if ($profile -and $profile.Loaded) {
+                $phase = 'waiting for operator profile to unload'
+                throw 'The operator profile was still loaded.'
+            }
+
+            $phase = 'removing operator profile and account'
+            Add-Content -LiteralPath $journal -Value $phase
+            if ($profile) { $profile | Remove-CimInstance }
+            Remove-LocalUser -SID $user.SID
+
+            $phase = 'removing setup credentials and task'
+            Add-Content -LiteralPath $journal -Value $phase
+            $wl = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
+            Set-ItemProperty $wl AutoAdminLogon '0'
+            foreach ($value in 'DefaultPassword', 'DefaultUserName', 'AutoLogonCount') {
+                Remove-ItemProperty $wl $value -ErrorAction SilentlyContinue
+            }
+            foreach ($dir in "$env:SystemRoot\Panther", "$env:SystemRoot\System32\Sysprep") {
+                Get-ChildItem -LiteralPath $dir -Recurse -File |
+                    Where-Object Name -in 'unattend.xml', 'autounattend.xml' | Remove-Item -Force
+            }
+            Unregister-ScheduledTask -TaskName 'ManualPrebakeGeneralize' -Confirm:$false
+
+            $phase = 'running Sysprep'
+            Add-Content -LiteralPath $journal -Value $phase
+            $process = Start-Process -FilePath "$env:SystemRoot\System32\Sysprep\Sysprep.exe" `
+                -ArgumentList '/generalize', '/oobe', '/shutdown', '/quiet' -Wait -PassThru
+            Add-Content -LiteralPath $journal -Value "Sysprep returned $($process.ExitCode)"
+        } catch {
+            $errorId = $_.FullyQualifiedErrorId -replace '[^\w.,-]', ''
+            Add-Content -LiteralPath $journal -Value "$phase failed ($errorId)"
+            throw
         }
-        if ($profile -and $profile.Loaded) { throw 'Sign out of the nested guest before triggering capture.' }
-        Unregister-ScheduledTask -TaskName 'ManualPrebakeGeneralize' -Confirm:$false
-        if ($profile) { $profile | Remove-CimInstance }
-        Remove-LocalUser -SID $user.SID
-        $wl = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
-        Set-ItemProperty $wl AutoAdminLogon '0'
-        foreach ($value in 'DefaultPassword', 'DefaultUserName', 'AutoLogonCount') {
-            Remove-ItemProperty $wl $value -ErrorAction SilentlyContinue
-        }
-        foreach ($dir in "$env:SystemRoot\Panther", "$env:SystemRoot\System32\Sysprep") {
-            Get-ChildItem -LiteralPath $dir -Recurse -File |
-                Where-Object Name -in 'unattend.xml', 'autounattend.xml' | Remove-Item -Force
-        }
-        & "$env:SystemRoot\System32\Sysprep\Sysprep.exe" /generalize /oobe /shutdown /quiet
-        if ($LASTEXITCODE) { throw "Sysprep exit code: $LASTEXITCODE" }
     }
     $encodedCleanup = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cleanup.ToString()))
     Invoke-Command -VMName $vm -Credential $credential -ArgumentList $encodedCleanup -ScriptBlock {
         param($EncodedCleanup)
         $ErrorActionPreference = 'Stop'
         $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -NonInteractive -EncodedCommand $EncodedCleanup"
-        Register-ScheduledTask -TaskName 'ManualPrebakeGeneralize' -Action $action -RunLevel Highest -User 'SYSTEM' | Out-Null
-        Start-ScheduledTask -TaskName 'ManualPrebakeGeneralize'
+        $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddSeconds(30)
+        Register-ScheduledTask -TaskName 'ManualPrebakeGeneralize' -Action $action -Trigger $trigger -RunLevel Highest -User 'SYSTEM' | Out-Null
     }
+    Publish-State 'GENERALIZING (SYSTEM task scheduled after PowerShell Direct disconnects)'
     $deadline = (Get-Date).AddMinutes(25)
     while ((Get-VM -Name $vm).State -ne 'Off' -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 10 }
-    if ((Get-VM -Name $vm).State -ne 'Off') { throw 'Guest did not shut down after generalization.' }
+    if ((Get-VM -Name $vm).State -ne 'Off') {
+        $failureDetail = "generalization timed out: $(Get-GeneralizationFailure $vhdx)"
+        throw 'Guest did not shut down after generalization.'
+    }
 
     Publish-State 'CAPTURING'
     $outWim = Join-Path $root "$BuildId.wim"
@@ -212,7 +271,7 @@ try {
     Publish-State "PUBLISHED $result"
 } catch {
     # Avoid streaming diagnostics from guest setup commands that could contain credentials.
-    if ($verificationFailure) { Publish-State "FAILED ($verificationFailure)" }
+    if ($failureDetail) { Publish-State "FAILED ($failureDetail)" }
     else { Publish-State "FAILED (line $($_.InvocationInfo.ScriptLineNumber), $($_.Exception.GetType().Name))" }
     exit 1
 }

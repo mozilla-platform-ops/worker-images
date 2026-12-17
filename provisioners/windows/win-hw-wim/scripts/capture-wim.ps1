@@ -70,6 +70,8 @@ try {
         foreach ($path in 'Users\wimoperator', 'Windows\Panther\unattend.xml', 'Windows\Panther\Unattend\unattend.xml', 'Windows\Setup\Scripts\set-bake-network.ps1', 'ProgramData\manual-prebake-cleanup.ps1') {
             if (Test-Path -LiteralPath (Join-Path $root $path)) { throw "Pre-bake guest still contains $path." }
         }
+        $journal = Join-Path $root 'Windows\Temp\manual-prebake-generalize.txt'
+        if (Test-Path -LiteralPath $journal) { Remove-Item -LiteralPath $journal }
         $description = 'Manually prepared Windows HW base image'
     } else {
         . (Join-Path $PSScriptRoot 'post-install.ps1')
