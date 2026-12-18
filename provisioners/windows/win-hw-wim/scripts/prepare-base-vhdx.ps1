@@ -62,7 +62,8 @@ param(
     # Scrubbed by sysprep-generalize.ps1 before capture — never ships in the WIM.
     [string] $WinRMUser = 'packer',
     [Parameter(Mandatory)] [string] $WinRMPassword,
-    [string] $ComputerName = 'nuc-bake'
+    [string] $ComputerName = 'nuc-bake',
+    [switch] $HostNetworkBootstrap
 )
 
 $ErrorActionPreference = 'Stop'
@@ -181,15 +182,20 @@ try {
     $xml = $xml.Replace('@@WINRM_USER@@',     $WinRMUser)
     $xml = $xml.Replace('@@WINRM_PASSWORD@@', $WinRMPassword)
     $xml = $xml.Replace('@@COMPUTERNAME@@',   $ComputerName)
+    if ($HostNetworkBootstrap) {
+        [xml] $answer = $xml
+        $commands = $answer.SelectSingleNode("//*[local-name()='FirstLogonCommands']")
+        if (-not $commands) { throw 'FirstLogonCommands is missing from the bake unattend template.' }
+        $null = $commands.ParentNode.RemoveChild($commands)
+        $xml = $answer.OuterXml
+    }
     $panther = 'W:\Windows\Panther'
     New-Item -ItemType Directory -Path $panther -Force | Out-Null
     # Write UTF-8 without BOM (Windows Setup is picky about the unattend encoding).
     [System.IO.File]::WriteAllText((Join-Path $panther 'unattend.xml'), $xml, (New-Object System.Text.UTF8Encoding($false)))
 
-    # Drop the first-logon network bring-up helper. The unattend's FirstLogonCommands
-    # invokes this to assign the static NAT IP + WinRM (see set-bake-network.ps1 for the
-    # why — specialize runs too early, before the NIC is Up). Build-only; sysprep scrubs it.
-    Write-Host "== Injecting first-logon network helper (Setup\Scripts) =="
+    # Stage the network helper for first logon or PowerShell Direct. Sysprep scrubs it.
+    Write-Host "== Injecting bake network helper (Setup\Scripts) =="
     $netHelperSrc = Join-Path $PSScriptRoot 'unattend\set-bake-network.ps1'
     if (-not (Test-Path -LiteralPath $netHelperSrc)) { throw "network helper not found: $netHelperSrc" }
     $setupScripts = 'W:\Windows\Setup\Scripts'

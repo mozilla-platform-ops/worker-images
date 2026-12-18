@@ -74,6 +74,7 @@ $Root      = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path   # wim-packe
 $ConfigDir = Join-Path $Root 'config'
 $ScriptDir = Join-Path $Root 'scripts'
 $imgCfg    = Join-Path $ConfigDir "$Image.yaml"
+$hostNetworkBootstrap = $Image -eq 'win11-24h2-hw-test'
 $defCfg    = Join-Path $ConfigDir 'win-hw-wim-defaults.yaml'
 foreach ($p in @($imgCfg, $defCfg)) { if (-not (Test-Path $p)) { throw "Config not found: $p" } }
 
@@ -362,6 +363,7 @@ if ($Stages -contains 'prep') {
         $extraUrls | ForEach-Object { Write-Host "    $_" }
         $prepArgs += @('-ExtrasUrls', ($extraUrls -join '|'))
     }
+    if ($hostNetworkBootstrap) { $prepArgs += '-HostNetworkBootstrap' }
     & $ps 'prepare-base-vhdx.ps1' $prepArgs
 
     if (Get-VM -Name $vmName -ErrorAction SilentlyContinue) { Remove-VM -Name $vmName -Force }
@@ -430,7 +432,9 @@ sbom_path        = "$($sbomMd -replace '\\','/')"
     $wdLog  = if (Test-Path $wdDir) { Join-Path $wdDir 'boot-watchdog.log' } else { Join-Path $work 'boot-watchdog.log' }
     Remove-Item $pkrLog, $wdLog -Force -ErrorAction SilentlyContinue
     $watchdog = Start-Job -Name 'wim-boot-watchdog' -ScriptBlock {
-        param($vm, $log, $wdLog, $guestUser, $guestPass)
+        param($vm, $log, $wdLog, $guestUser, $guestPass, $hostNetworkBootstrap)
+        $cred = [pscredential]::new($guestUser, (ConvertTo-SecureString $guestPass -AsPlainText -Force))
+        $bakeIp = '192.168.234.10'
         function Write-Wd($msg) {
             "$([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')) $msg" |
                 Add-Content -Path $wdLog -Encoding utf8 -ErrorAction SilentlyContinue
@@ -444,12 +448,6 @@ sbom_path        = "$($sbomMd -replace '\\','/')"
         # VMBus, so it needs neither network nor WinRM - it works precisely when the normal
         # channels are gone. Record guest network, WinRM, and boot state in $wdLog.
         function Get-GuestSnapshot {
-            # PSAvoidUsingConvertToSecureStringWithPlainText is unavoidable here: PSCredential
-            # needs a SecureString and this is the build-scoped packer password, which is
-            # already plaintext in the generated pkrvars file (same pattern as OS-deploy.ps1).
-            # It never leaves the build VM and dies with it.
-            $cred = New-Object System.Management.Automation.PSCredential(
-                $guestUser, (ConvertTo-SecureString $guestPass -AsPlainText -Force))
             Invoke-Command -VMName $vm -Credential $cred -ErrorAction Stop -ScriptBlock {
                 $os = Get-CimInstance Win32_OperatingSystem
                 "uptime: booted $($os.LastBootUpTime) (now $(Get-Date))"
@@ -489,6 +487,35 @@ sbom_path        = "$($sbomMd -replace '\\','/')"
                 }
             }
         }
+        function Start-GuestNetwork {
+            $result = Invoke-Command -VMName $vm -Credential $cred -ErrorAction Stop -ArgumentList $bakeIp -ScriptBlock {
+                param($ExpectedIp)
+                $ErrorActionPreference = 'Stop'
+                $helper = Join-Path $env:SystemRoot 'Setup\Scripts\set-bake-network.ps1'
+                if (-not (Test-Path -LiteralPath $helper)) { throw 'Bake network helper is missing.' }
+                $started = $false
+                if (-not (Get-NetIPAddress -IPAddress $ExpectedIp -ErrorAction SilentlyContinue) -or
+                    (Get-Service WinRM).Status -ne 'Running') {
+                    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $helper | Out-Null
+                    if ($LASTEXITCODE -ne 0) { throw "Bake network helper exit code $LASTEXITCODE." }
+                    $started = $true
+                }
+                [pscustomobject]@{
+                    Started = $started
+                    HasIp = [bool](Get-NetIPAddress -IPAddress $ExpectedIp -ErrorAction SilentlyContinue)
+                    WinRMRunning = (Get-Service WinRM).Status -eq 'Running'
+                }
+            }
+            if ($result.Started) { Write-Wd 'host network bootstrap: ran set-bake-network.ps1 over PowerShell Direct' }
+            if (-not ($result.HasIp -and $result.WinRMRunning)) {
+                return "guest reports static IP=$($result.HasIp), WinRM running=$($result.WinRMRunning)"
+            }
+            if (Test-NetConnection -ComputerName $bakeIp -Port 5985 -InformationLevel Quiet -WarningAction SilentlyContinue) {
+                return "WinRM port reachable on $bakeIp"
+            }
+            return "guest has $bakeIp and WinRM is running, but the host cannot reach TCP 5985"
+        }
+
         # PHASE 1 - stay HANDS-OFF until Packer has cloned+configured the VM and started it
         # once. StepCloneVM sets the CPU count + secure boot on the freshly-cloned (Off) VM;
         # if the watchdog Start-VMs it during that window those Set-VMProcessor/Set-VMFirmware
@@ -526,6 +553,8 @@ sbom_path        = "$($sbomMd -replace '\\','/')"
         $lastSize     = -1
         $lastGrowth   = [DateTime]::UtcNow
         $snapshots    = 0
+        $bootstrapStatus = ''
+        $nextBootstrap = [DateTime]::MinValue
         while ($true) {
             if ((Test-Path $log) -and (Select-String -Path $log -Pattern 'WIM-WATCHDOG-STOP' -SimpleMatch -Quiet)) {
                 Write-Wd 'sysprep marker seen; hands off from here (the /shutdown is expected)'
@@ -542,6 +571,22 @@ sbom_path        = "$($sbomMd -replace '\\','/')"
                 else {
                     Write-Wd 'VM is Off; issuing Start-VM'
                     Start-VM -Name $vm -ErrorAction SilentlyContinue
+                }
+            }
+
+            if ($hostNetworkBootstrap -and $state -eq 'Running' -and [DateTime]::UtcNow -ge $nextBootstrap -and
+                (Test-Path $log) -and (Select-String -Path $log -Pattern 'Waiting for WinRM to become available' -SimpleMatch -Quiet)) {
+                $nextBootstrap = [DateTime]::UtcNow.AddSeconds(15)
+                try {
+                    $outcome = Start-GuestNetwork
+                    if ($outcome -eq "WinRM port reachable on $bakeIp") { $hostNetworkBootstrap = $false }
+                } catch {
+                    $errorId = $_.FullyQualifiedErrorId -replace '[^\w.,-]', ''
+                    $outcome = "PowerShell Direct probe failed ($errorId)"
+                }
+                if ($outcome -ne $bootstrapStatus) {
+                    Write-Wd "host network bootstrap: $outcome"
+                    $bootstrapStatus = $outcome
                 }
             }
 
@@ -567,7 +612,7 @@ sbom_path        = "$($sbomMd -replace '\\','/')"
             }
             Start-Sleep -Seconds 6
         }
-    } -ArgumentList $cloneVm, $pkrLog, $wdLog, 'packer', $WinRMPassword
+    } -ArgumentList $cloneVm, $pkrLog, $wdLog, 'packer', $WinRMPassword, $hostNetworkBootstrap
 
     $previousWinrmPassword = [Environment]::GetEnvironmentVariable('PKR_VAR_winrm_password', 'Process')
     Push-Location $Root
