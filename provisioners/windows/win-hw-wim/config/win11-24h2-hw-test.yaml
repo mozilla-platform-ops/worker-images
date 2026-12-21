@@ -4,12 +4,12 @@
 #
 # Build:  .\bin\WinHwWim\New-WinHwWim.ps1 -Image win11-24h2-hw-test
 #
-# Use the console-only manual pre-bake WIM with the normal hardware bake role.
+# Use the stock Windows WIM as the control for the normal hardware bake role.
 # Captures land in the test image namespace (captured/WIMs/win11-24h2-hw-test/…).
 # Delete this file when done testing.
 
 base:
-  wim: win11-24h2-manual-prebake-50177882540-1.wim
+  wim: win11-24h2-base-install.wim
   edition: "Windows 11 Enterprise"
 
 # NUC13 (Arena Canyon / Raptor Lake) driver pack injected offline into the base
@@ -60,7 +60,7 @@ sharedimage:
   worker_pool_id: win11-64-24h2-hw-test
 
 tags:
-  base_image: win11-24h2-manual-prebake-50177882540-1.wim
+  base_image: win11-24h2-base-install.wim
   sourceOrganization: default
   sourceRepository: default
   sourceBranch: relops-2581-windows-privileged-paths
