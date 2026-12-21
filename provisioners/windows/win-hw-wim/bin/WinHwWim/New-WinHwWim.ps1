@@ -456,6 +456,10 @@ sbom_path        = "$($sbomMd -replace '\\','/')"
                     'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired'
                 ) | Where-Object { Test-Path $_ }
                 if ($pending) { "reboot pending: $($pending -join ', ')" } else { 'reboot pending: no' }
+                'bake-bootstrap progress:'
+                if (Test-Path -LiteralPath 'C:\bake\logs\bake-bootstrap.progress') {
+                    Get-Content -LiteralPath 'C:\bake\logs\bake-bootstrap.progress' -Tail 12
+                } else { '  <bootstrap did not write a start marker>' }
                 'bake-network.log:'
                 if (Test-Path 'C:\Windows\Temp\bake-network.log') {
                     Get-Content 'C:\Windows\Temp\bake-network.log' -Tail 30 | ForEach-Object { "  $_" }

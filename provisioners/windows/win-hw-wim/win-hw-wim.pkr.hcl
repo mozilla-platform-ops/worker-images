@@ -90,6 +90,7 @@ build {
 
   # ---- 3. Bake: install puppet/git, clone ronin, AppX (provisioned) removal, puppet apply of the BAKE role ----
   provisioner "powershell" {
+    timeout           = var.image_name == "win11-24h2-hw-test" ? "75m" : "0s"
     elevated_user     = var.winrm_username
     elevated_password = var.winrm_password
     environment_vars = [

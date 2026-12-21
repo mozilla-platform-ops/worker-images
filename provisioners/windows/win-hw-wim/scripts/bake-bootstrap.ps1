@@ -25,18 +25,22 @@ param()
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+$log = 'C:\bake\logs'
+New-Item -ItemType Directory -Path $log -Force | Out-Null
+function Step($m) {
+  "$(Get-Date -Format o) $m" | Add-Content -LiteralPath (Join-Path $log 'bake-bootstrap.progress') -Encoding utf8
+  Write-Host "== $m =="
+}
+Step 'Entered bake-bootstrap.ps1'
+
 $org      = $env:RONIN_ORG
 $repo     = $env:RONIN_REPO
 $branch   = $env:RONIN_BRANCH
 $hash     = $env:RONIN_HASH
 if ($hash -notmatch '^[0-9a-fA-F]{7,40}$') { throw 'RONIN_HASH must be a 7- to 40-character hexadecimal commit ID.' }
 $role     = if ($env:BAKE_ROLE) { $env:BAKE_ROLE } else { 'win116424h2hwbake' }
-$log      = 'C:\bake\logs'
 $roninDir = 'C:\ronin'
-New-Item -ItemType Directory -Path $log -Force | Out-Null
 Start-Transcript -Path (Join-Path $log 'bake-bootstrap.log') -Append | Out-Null
-
-function Step($m) { Write-Host "== $m ==" }
 
 # --- 1. Stop Windows Update / Store fighting the AppX removal (root cause fix) ---
 Step 'Disabling Windows Update + Store auto-update for the bake'
@@ -64,7 +68,7 @@ function Get-PrereqFile {
   param([string[]]$Urls, [string]$OutFile)
   foreach ($u in $Urls) {
     try {
-      Write-Host "  downloading $u"
+      Step "Downloading $(Split-Path -Leaf $OutFile)"
       Invoke-WebRequest -Uri $u -OutFile $OutFile -UseBasicParsing
       if (Test-Path $OutFile) { return }
     } catch { Write-Warning "  failed $u : $($_.Exception.Message)" }
@@ -85,6 +89,7 @@ Step "Installing agent ($agentMsi) and Git ($gitExe) from $extSrc"
 # Puppet/OpenVox agent (MSI) — assets blob only.
 $agentPath = Join-Path $dlDir $agentMsi
 Get-PrereqFile -Urls @("$extSrc/$agentMsi") -OutFile $agentPath
+Step "Starting agent MSI install ($agentMsi)"
 $p = Start-Process msiexec.exe -ArgumentList "/i `"$agentPath`" /qn /norestart" -Wait -PassThru
 if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) { throw "agent MSI install failed rc=$($p.ExitCode)" }
 
@@ -93,6 +98,7 @@ if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) { throw "agent MSI install fail
 $gitPath    = Join-Path $dlDir $gitExe
 $gitUpstream = "https://github.com/git-for-windows/git/releases/download/v$($env:GIT_VERSION).windows.1/$gitExe"
 Get-PrereqFile -Urls @("$extSrc/$gitExe", $gitUpstream) -OutFile $gitPath
+Step "Starting Git install ($gitExe)"
 $p = Start-Process $gitPath -ArgumentList '/VERYSILENT /NORESTART /SUPPRESSMSGBOXES /NOCANCEL' -Wait -PassThru
 if ($p.ExitCode -ne 0) { throw "Git install failed rc=$($p.ExitCode)" }
 
@@ -239,6 +245,7 @@ $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccou
 $settings  = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Hours 2)
 Register-ScheduledTask -TaskName $taskName -Action $action -Principal $principal -Settings $settings -Force | Out-Null
 Start-ScheduledTask -TaskName $taskName
+Step 'Waiting for the SYSTEM Puppet task'
 
 # Wait for the SYSTEM task to record its exit code, tailing the puppet log meanwhile.
 $deadline = (Get-Date).AddHours(2)
@@ -359,6 +366,7 @@ if ($rc -eq 0 -or $rc -eq 2) {
   # so it can ONLY fire on the DEPLOYED node's first boot, never during the bake (the
   # bake VM has no further boots before capture). SetupComplete.cmd was tried here first
   # but did not run on the DISM/generalized boot; the startup task is the reliable path.
+  Step "Bootstrap completed (rc=$rc)"
   exit $rc
 }
 Write-Host "----- bake-puppet.log (tail 120) -----"
