@@ -86,6 +86,9 @@ build {
   provisioner "file" {
     source      = "${path.root}/scripts/"
     destination = "C:/wim-bake/"
+    # The first WinRM session after reboot can close during the copy.
+    pause_before = var.image_name == "win11-24h2-hw-test" ? "30s" : "0s"
+    max_retries  = var.image_name == "win11-24h2-hw-test" ? 2 : 0
   }
 
   # ---- 3. Bake: install puppet/git, clone ronin, AppX (provisioned) removal, puppet apply of the BAKE role ----
