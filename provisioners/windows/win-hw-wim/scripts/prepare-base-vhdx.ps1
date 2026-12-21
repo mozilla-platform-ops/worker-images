@@ -26,7 +26,7 @@
 .EXAMPLE
   .\prepare-base-vhdx.ps1 -SourceWim D:\images\install.wim -OutVhdx .\output\base.vhdx -Index 1
 #>
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName = 'Unattended')]
 param(
     [Parameter(Mandatory)] [string] $SourceWim,
     [Parameter(Mandatory)] [string] $OutVhdx,
@@ -61,10 +61,10 @@ param(
     # Build-only WinRM account injected via unattend so Packer can connect.
     # Scrubbed by sysprep-generalize.ps1 before capture — never ships in the WIM.
     [string] $WinRMUser = 'packer',
-    [Parameter(Mandatory)] [string] $WinRMPassword,
+    [Parameter(Mandatory, ParameterSetName = 'Unattended')] [string] $WinRMPassword,
     [string] $ComputerName = 'nuc-bake',
-    [switch] $PowerShellDirectOnly,
-    [switch] $ManualLogon
+    [Parameter(ParameterSetName = 'Unattended')] [switch] $PowerShellDirectOnly,
+    [Parameter(Mandatory, ParameterSetName = 'AuditCapture')] [switch] $AuditCapture
 )
 
 $ErrorActionPreference = 'Stop'
@@ -176,41 +176,37 @@ try {
         }
     }
 
-    Write-Host "== Injecting build-only unattend into Panther =="
-    $tmpl = Join-Path $PSScriptRoot 'unattend\unattend.xml.template'
-    if (-not (Test-Path -LiteralPath $tmpl)) { throw "unattend template not found: $tmpl" }
-    $xml = Get-Content -LiteralPath $tmpl -Raw
-    $xml = $xml.Replace('@@WINRM_USER@@',     $WinRMUser)
-    $xml = $xml.Replace('@@WINRM_PASSWORD@@', $WinRMPassword)
-    $xml = $xml.Replace('@@COMPUTERNAME@@',   $ComputerName)
-    if ($PowerShellDirectOnly -or $ManualLogon) {
-        [xml] $answer = $xml
+    if ($PSCmdlet.ParameterSetName -eq 'Unattended') {
+        Write-Host "== Injecting build-only unattend into Panther =="
+        $tmpl = Join-Path $PSScriptRoot 'unattend\unattend.xml.template'
+        if (-not (Test-Path -LiteralPath $tmpl)) { throw "unattend template not found: $tmpl" }
+        $xml = Get-Content -LiteralPath $tmpl -Raw
+        $xml = $xml.Replace('@@WINRM_USER@@',     $WinRMUser)
+        $xml = $xml.Replace('@@WINRM_PASSWORD@@', $WinRMPassword)
+        $xml = $xml.Replace('@@COMPUTERNAME@@',   $ComputerName)
         if ($PowerShellDirectOnly) {
-            # Hyper-V administration does not need the WinRM listener or remote admin token policy.
+            [xml] $answer = $xml
+            # PowerShell Direct needs no network setup or remote admin token policy.
             $networkSetup = "//*[local-name()='FirstLogonCommands' or (local-name()='RunSynchronousCommand' and contains(., 'LocalAccountTokenFilterPolicy'))]"
             foreach ($node in @($answer.SelectNodes($networkSetup))) { $null = $node.ParentNode.RemoveChild($node) }
+            $xml = $answer.OuterXml
         }
-        if ($ManualLogon) {
-            $autoLogon = $answer.SelectSingleNode("//*[local-name()='AutoLogon']")
-            if ($autoLogon) { $null = $autoLogon.ParentNode.RemoveChild($autoLogon) }
-        }
-        $xml = $answer.OuterXml
-    }
-    $panther = 'W:\Windows\Panther'
-    New-Item -ItemType Directory -Path $panther -Force | Out-Null
-    # Write UTF-8 without BOM (Windows Setup is picky about the unattend encoding).
-    [System.IO.File]::WriteAllText((Join-Path $panther 'unattend.xml'), $xml, (New-Object System.Text.UTF8Encoding($false)))
+        $panther = 'W:\Windows\Panther'
+        New-Item -ItemType Directory -Path $panther -Force | Out-Null
+        # Write UTF-8 without BOM (Windows Setup is picky about the unattend encoding).
+        [System.IO.File]::WriteAllText((Join-Path $panther 'unattend.xml'), $xml, (New-Object System.Text.UTF8Encoding($false)))
 
-    # Drop the first-logon network bring-up helper. The unattend's FirstLogonCommands
-    # invokes this to assign the static NAT IP + WinRM (see set-bake-network.ps1 for the
-    # why — specialize runs too early, before the NIC is Up). Build-only; sysprep scrubs it.
-    if (-not $PowerShellDirectOnly) {
-        Write-Host "== Injecting first-logon network helper (Setup\Scripts) =="
-        $netHelperSrc = Join-Path $PSScriptRoot 'unattend\set-bake-network.ps1'
-        if (-not (Test-Path -LiteralPath $netHelperSrc)) { throw "network helper not found: $netHelperSrc" }
-        $setupScripts = 'W:\Windows\Setup\Scripts'
-        New-Item -ItemType Directory -Path $setupScripts -Force | Out-Null
-        Copy-Item -LiteralPath $netHelperSrc -Destination (Join-Path $setupScripts 'set-bake-network.ps1') -Force
+        # Drop the first-logon network bring-up helper. The unattend's FirstLogonCommands
+        # invokes this to assign the static NAT IP + WinRM (see set-bake-network.ps1 for the
+        # why — specialize runs too early, before the NIC is Up). Build-only; sysprep scrubs it.
+        if (-not $PowerShellDirectOnly) {
+            Write-Host "== Injecting first-logon network helper (Setup\Scripts) =="
+            $netHelperSrc = Join-Path $PSScriptRoot 'unattend\set-bake-network.ps1'
+            if (-not (Test-Path -LiteralPath $netHelperSrc)) { throw "network helper not found: $netHelperSrc" }
+            $setupScripts = 'W:\Windows\Setup\Scripts'
+            New-Item -ItemType Directory -Path $setupScripts -Force | Out-Null
+            Copy-Item -LiteralPath $netHelperSrc -Destination (Join-Path $setupScripts 'set-bake-network.ps1') -Force
+        }
     }
 
     Write-Host "== Writing UEFI boot files (bcdboot) =="

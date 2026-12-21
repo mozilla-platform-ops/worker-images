@@ -29,9 +29,6 @@ function Get-GeneralizationFailure([string] $DiskPath) {
         } | Select-Object -First 1
         if (-not $volume) { return 'Windows volume unavailable' }
         $windows = "$($volume.DriveLetter):\Windows"
-        $journal = Join-Path $windows 'Temp\manual-prebake-generalize.txt'
-        $phase = if (Test-Path -LiteralPath $journal) { Get-Content -LiteralPath $journal -Tail 1 }
-        if (-not $phase) { $phase = 'SYSTEM task wrote no checkpoint' }
         $log = Join-Path $windows 'System32\Sysprep\Panther\setuperr.log'
         $errors = if (Test-Path -LiteralPath $log) {
             # Report operation names and codes without publishing raw setup logs.
@@ -39,8 +36,8 @@ function Get-GeneralizationFailure([string] $DiskPath) {
                 [regex]::Matches($_, '\bSYSPRP\s+[\w.]+|\b0x[0-9a-fA-F]+\b') | ForEach-Object Value
             } | Select-Object -Unique
         }
-        if ($errors) { return "$phase, Sysprep errors: $($errors -join ' ')" }
-        return $phase
+        if ($errors) { return "Sysprep errors: $($errors -join ' ')" }
+        return 'No Sysprep error codes were recorded'
     } catch {
         return "offline diagnostics unavailable ($($_.Exception.GetType().Name))"
     } finally {
@@ -104,128 +101,39 @@ try {
     if ((Get-WindowsImage -ImagePath $basePath -Index 3).ImageName -ne $base.edition) {
         throw 'Unexpected edition at raw WIM index 3.'
     }
-    $user = 'wimoperator'
-    $password = 'Aa1!' + [guid]::NewGuid().ToString('N').Substring(0, 16)
-    $credential = [pscredential]::new($user, (ConvertTo-SecureString $password -AsPlainText -Force))
     $vhdx = Join-Path $root 'guest\base.vhdx'
-    $prepare = @{SourceWim=$basePath; Index=3; OutVhdx=$vhdx; WinRMUser=$user; WinRMPassword=$password; ComputerName=$vm; PowerShellDirectOnly=$true; ManualLogon=$true}
-    & "$PSScriptRoot\prepare-base-vhdx.ps1" @prepare
+    & "$PSScriptRoot\prepare-base-vhdx.ps1" -SourceWim $basePath -Index 3 -OutVhdx $vhdx -AuditCapture
     & "$PSScriptRoot\register-base-vm.ps1" -VmName $vm -Vhdx $vhdx -SwitchName 'wim-nat'
     Disconnect-VMNetworkAdapter -VMName $vm
     Start-VM -Name $vm
 
-    $deadline = (Get-Date).AddMinutes(25)
-    $guestReady = $false
-    while ((Get-Date) -lt $deadline -and -not $guestReady) {
-        try {
-            $guestReady = Invoke-Command -VMName $vm -Credential $credential -ErrorAction Stop -ScriptBlock { $true }
-        } catch {
-            # PowerShell Direct is unavailable until unattended setup creates the account.
-            $guestReady = $false
-        }
-        if (-not $guestReady) { Start-Sleep -Seconds 10 }
-    }
-    if (-not $guestReady) { throw 'The nested VM did not accept the operator credentials.' }
-
     $handoff = Join-Path $root 'console.txt'
+    $marker = Join-Path $root 'continue.capture'
     @(
         "From an elevated PowerShell on the build host, run vmconnect.exe localhost $vm."
-        'Use Basic Session Mode and sign in manually.'
-        "Guest user: .\$user"
-        "Guest password: $password"
+        'Use Basic Session Mode. At the first Windows setup screen, press Ctrl+Shift+F3.'
+        'Wait for the built-in Administrator desktop in Audit Mode, then close the Sysprep dialog.'
         'Turn off Tamper Protection in Windows Security inside the guest.'
-        'Sign out of the guest session. From an elevated PowerShell on the outer host run:'
-        "New-Item -ItemType File '$root\continue.capture' -Force"
+        'In guest PowerShell, confirm IsTamperProtected is False and RealTimeProtectionEnabled is True:'
+        'Get-MpComputerStatus | Select-Object IsTamperProtected,RealTimeProtectionEnabled'
+        'In elevated PowerShell on the outer host, arm the capture:'
+        "New-Item -ItemType File '$marker' -Force"
+        'Back inside the guest, run this in elevated PowerShell to generalize and shut down:'
+        '& "$env:SystemRoot\System32\Sysprep\Sysprep.exe" /generalize /oobe /shutdown'
     ) | Set-Content -LiteralPath $handoff -Encoding ASCII
-    Publish-State 'WAITING_FOR_OPERATOR'
+    Publish-State 'WAITING_FOR_OPERATOR (Audit Mode console)'
 
-    $marker = Join-Path $root 'continue.capture'
     $deadline = (Get-Date).AddMinutes(90)
-    $confirmed = $false
-    while ((Get-Date) -lt $deadline -and -not $confirmed) {
-        if (-not (Test-Path -LiteralPath $marker)) { Start-Sleep -Seconds 5; continue }
-        Remove-Item -LiteralPath $marker
-        try {
-            $blocker = Invoke-Command -VMName $vm -Credential $credential -ScriptBlock {
-                $ErrorActionPreference = 'Stop'
-                $sessions = & {
-                    # quser writes to stderr when no sessions exist.
-                    $ErrorActionPreference = 'Continue'
-                    quser.exe 2>&1
-                }
-                if ($LASTEXITCODE -ne 0 -and ($sessions -join "`n").Trim() -ne 'No User exists for *') {
-                    throw 'Could not query guest user sessions.'
-                }
-                if ($sessions -match '(?i)\bwimoperator\s') { return 'sign out of the nested guest' }
-                $status = Get-MpComputerStatus
-                if ($status.IsTamperProtected -isnot [bool]) { return 'Defender status unavailable' }
-                if ($status.IsTamperProtected) { return 'turn off Tamper Protection in the nested guest' }
-            }
-        } catch {
-            $blocker = "guest check failed ($($_.FullyQualifiedErrorId -replace '[^\w.,-]', ''))"
+    while (-not (Test-Path -LiteralPath $marker)) {
+        if ((Get-Date) -ge $deadline) { throw 'Timed out waiting for the Audit Mode capture trigger.' }
+        # Nested Hyper-V can power off the guest when entering Audit Mode.
+        if ((Get-VM -Name $vm).State -eq 'Off' -and -not (Test-Path -LiteralPath $marker)) {
+            Start-VM -Name $vm
         }
-        $confirmed = -not $blocker
-        if ($blocker) { Publish-State "WAITING_FOR_OPERATOR ($blocker)" }
+        Start-Sleep -Seconds 5
     }
-    if (-not $confirmed) { throw 'Timed out waiting for the capture trigger and Tamper Protection off.' }
     Remove-Item -LiteralPath $handoff
-    # Remove the operator account/profile from a SYSTEM task after PowerShell Direct disconnects.
-    $cleanup = {
-        $ErrorActionPreference = 'Stop'
-        $journal = Join-Path $env:SystemRoot 'Temp\manual-prebake-generalize.txt'
-        $phase = 'checking operator profile'
-        try {
-            Add-Content -LiteralPath $journal -Value $phase
-            $user = Get-LocalUser -Name 'wimoperator'
-            $sid = $user.SID.Value
-            $profile = Get-CimInstance Win32_UserProfile -Filter "SID='$sid'"
-            for ($i = 0; $profile -and $profile.Loaded -and $i -lt 24; $i++) {
-                Start-Sleep -Seconds 5
-                $profile = Get-CimInstance Win32_UserProfile -Filter "SID='$sid'"
-            }
-            if ($profile -and $profile.Loaded) {
-                $phase = 'waiting for operator profile to unload'
-                throw 'The operator profile was still loaded.'
-            }
-
-            $phase = 'removing operator profile and account'
-            Add-Content -LiteralPath $journal -Value $phase
-            if ($profile) { $profile | Remove-CimInstance }
-            Remove-LocalUser -SID $user.SID
-
-            $phase = 'removing setup credentials and task'
-            Add-Content -LiteralPath $journal -Value $phase
-            $wl = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
-            Set-ItemProperty $wl AutoAdminLogon '0'
-            foreach ($value in 'DefaultPassword', 'DefaultUserName', 'AutoLogonCount') {
-                Remove-ItemProperty $wl $value -ErrorAction SilentlyContinue
-            }
-            foreach ($dir in "$env:SystemRoot\Panther", "$env:SystemRoot\System32\Sysprep") {
-                Get-ChildItem -LiteralPath $dir -Recurse -File |
-                    Where-Object Name -in 'unattend.xml', 'autounattend.xml' | Remove-Item -Force
-            }
-            Unregister-ScheduledTask -TaskName 'ManualPrebakeGeneralize' -Confirm:$false
-
-            $phase = 'running Sysprep'
-            Add-Content -LiteralPath $journal -Value $phase
-            $process = Start-Process -FilePath "$env:SystemRoot\System32\Sysprep\Sysprep.exe" `
-                -ArgumentList '/generalize', '/oobe', '/shutdown', '/quiet' -Wait -PassThru
-            Add-Content -LiteralPath $journal -Value "Sysprep returned $($process.ExitCode)"
-        } catch {
-            $errorId = $_.FullyQualifiedErrorId -replace '[^\w.,-]', ''
-            Add-Content -LiteralPath $journal -Value "$phase failed ($errorId)"
-            throw
-        }
-    }
-    $encodedCleanup = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cleanup.ToString()))
-    Invoke-Command -VMName $vm -Credential $credential -ArgumentList $encodedCleanup -ScriptBlock {
-        param($EncodedCleanup)
-        $ErrorActionPreference = 'Stop'
-        $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -NonInteractive -EncodedCommand $EncodedCleanup"
-        $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddSeconds(30)
-        Register-ScheduledTask -TaskName 'ManualPrebakeGeneralize' -Action $action -Trigger $trigger -RunLevel Highest -User 'SYSTEM' | Out-Null
-    }
-    Publish-State 'GENERALIZING (SYSTEM task scheduled after PowerShell Direct disconnects)'
+    Publish-State 'GENERALIZING (waiting for Sysprep shutdown from Audit Mode)'
     $deadline = (Get-Date).AddMinutes(25)
     while ((Get-VM -Name $vm).State -ne 'Off' -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 10 }
     if ((Get-VM -Name $vm).State -ne 'Off') {

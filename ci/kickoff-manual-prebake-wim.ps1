@@ -54,7 +54,7 @@ $buildHost = $hostJson | ConvertFrom-Json
 if (-not $buildHost.ip -or -not $buildHost.id) { throw 'Could not resolve the build host RDP address or resource ID.' }
 $instructions = @"
 RDP to $($buildHost.ip) as nucadmin using the temporary operator password.
-When the job says WAITING_FOR_OPERATOR, open F:\manual-prebake\console.txt on the build host for VMConnect instructions, guest credentials, and the capture trigger.
+When the job says WAITING_FOR_OPERATOR, open F:\manual-prebake\console.txt on the build host for the Audit Mode, Defender, and Sysprep steps.
 The workflow uploads resources/WIMs/$buildId.wim and its checksum before booting the validation VM.
 "@
 # The same instructions appear while the step is running and in the final summary.
