@@ -69,6 +69,8 @@ build {
     elevated_password = var.winrm_password
     inline = [
       "$ErrorActionPreference = 'Stop'",
+      "$principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())",
+      "if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Provisioner was not elevated' }",
       "if ((Get-Content C:/Windows/Temp/winrm-smoke-before.txt -Raw) -ne 'WinRM smoke before reboot') { throw 'Small upload mismatch' }",
       "Write-Output ('WINRM-SMOKE before reboot elevated OK at ' + [DateTime]::UtcNow.ToString('o'))",
     ]
@@ -101,6 +103,8 @@ build {
     elevated_password = var.winrm_password
     inline = [
       "$ErrorActionPreference = 'Stop'",
+      "$principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())",
+      "if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Provisioner was not elevated' }",
       "if ((Get-Content C:/Windows/Temp/winrm-smoke-after.txt -Raw) -ne 'WinRM smoke after reboot') { throw 'Small upload mismatch' }",
       "Write-Output ('WINRM-SMOKE after reboot elevated OK at ' + [DateTime]::UtcNow.ToString('o'))",
     ]
