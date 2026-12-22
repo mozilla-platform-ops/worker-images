@@ -66,6 +66,9 @@ build {
   # provisioner, so when disabled we search already-installed updates and exclude
   # everything -> the provisioner finds nothing to install and returns in seconds.
   provisioner "windows-update" {
+    # The initial WinRM session can close during the helper script upload.
+    pause_before = var.image_name == "win11-24h2-hw-test" ? "30s" : "0s"
+    max_retries  = var.image_name == "win11-24h2-hw-test" ? 2 : 0
     # Enabled: latest applicable, not-yet-installed, non-Preview KBs (single pass).
     # Disabled: a no-op search that installs nothing.
     search_criteria = var.windows_update ? "IsInstalled=0" : "IsInstalled=1"
