@@ -4,6 +4,13 @@ $setup = Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\Setup'
 $imageState = Get-ItemPropertyValue 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Setup\State' ImageState -ErrorAction SilentlyContinue
 $service = Get-CimInstance Win32_Service -Filter "Name='WinRM'"
 $account = Get-LocalUser -Name packer -ErrorAction SilentlyContinue
+$winlogon = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
+$interactive = & { $ErrorActionPreference = 'Continue'; quser.exe 2>&1 }
+$packerTasks = Get-ScheduledTask -TaskName 'packer-*' -ErrorAction SilentlyContinue | ForEach-Object {
+    $info = $_ | Get-ScheduledTaskInfo
+    @{ name = $_.TaskName; state = [string]$_.State; logonType = [string]$_.Principal.LogonType
+       lastRunUtc = $info.LastRunTime.ToUniversalTime().ToString('o'); result = $info.LastTaskResult }
+}
 $task = Get-ScheduledTask -TaskName BakeNetwork -ErrorAction SilentlyContinue
 $taskInfo = if ($task) { $task | Get-ScheduledTaskInfo }
 $boot = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime
@@ -36,6 +43,15 @@ $taskState = if ($task) {
     profile = @(Get-NetConnectionProfile -ErrorAction SilentlyContinue | Select-Object InterfaceIndex, NetworkCategory)
     gateway = @(Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Select-Object InterfaceIndex, NextHop)
     packer = $accountState
+    packerInteractive = [bool]($interactive -match '(?i)\bpacker\b')
+    packerTasks = @($packerTasks)
+    autologon = @{
+        enabled = $winlogon.AutoAdminLogon
+        count = $winlogon.AutoLogonCount
+        defaultUserIsPacker = $winlogon.DefaultUserName -eq 'packer'
+        sidPresent = [bool]$winlogon.AutoLogonSID
+        sidMatchesPacker = [bool]($account -and $winlogon.AutoLogonSID -eq $account.SID.Value)
+    }
     bakeTask = $taskState
 } | ConvertTo-Json -Compress -Depth 5
 
