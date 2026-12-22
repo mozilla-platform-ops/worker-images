@@ -175,6 +175,19 @@ try {
         }
     }
 
+    function Write-OfflineSetup($Phase) {
+        Write-Host "$([datetime]::UtcNow.ToString('o')) OFFLINE $Phase $(Get-Content -LiteralPath 'W:\Windows\Setup\State\State.ini' -ErrorAction SilentlyContinue | Where-Object { $_ -like 'ImageState=*' })"
+        foreach ($path in 'Windows\Panther\unattend.xml', 'Windows\Panther\Unattend\unattend.xml',
+            'Windows\Panther\Unattend\autounattend.xml', 'Windows\System32\Sysprep\unattend.xml',
+            'Windows\Setup\Scripts\SetupComplete.cmd', 'Windows\Setup\Scripts\Remove-BuildAccess.ps1',
+            'Windows\Setup\Scripts\set-bake-network.ps1', 'Windows\System32\Tasks\BakeNetwork',
+            'Windows\Panther\actionqueue\specialize.uaq', 'Windows\Panther\actionqueue\oobeSystem.uaq') {
+            $file = Get-Item -LiteralPath (Join-Path 'W:\' $path) -ErrorAction SilentlyContinue
+            if ($file) { Write-Host "  $path present, modifiedUtc=$($file.LastWriteTimeUtc.ToString('o'))" }
+            else { Write-Host "  $path absent" }
+        }
+    }
+    Write-OfflineSetup 'before injection'
     Write-Host "== Injecting build-only unattend (WinRM + admin) into Panther =="
     $tmpl = Join-Path $PSScriptRoot 'unattend\unattend.xml.template'
     if (-not (Test-Path -LiteralPath $tmpl)) { throw "unattend template not found: $tmpl" }
@@ -202,6 +215,7 @@ try {
     New-Item -ItemType Directory -Path $setupScripts -Force | Out-Null
     Copy-Item -LiteralPath $netHelperSrc -Destination (Join-Path $setupScripts 'set-bake-network.ps1') -Force
 
+    Write-OfflineSetup 'after injection'
     Write-Host "== Writing UEFI boot files (bcdboot) =="
     $bcd = & "$env:SystemRoot\System32\bcdboot.exe" 'W:\Windows' '/s' 'S:' '/f' 'UEFI'
     if ($LASTEXITCODE -ne 0) { throw "bcdboot failed rc=$LASTEXITCODE`n$bcd" }

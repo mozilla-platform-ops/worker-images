@@ -14,11 +14,7 @@ packer {
   required_plugins {
     hyperv = {
       source  = "github.com/hashicorp/hyperv"
-      version = ">= 1.1.3"
-    }
-    windows-update = {
-      source  = "github.com/rgl/windows-update"
-      version = ">= 0.16.0"
+      version = "= 1.1.5"
     }
   }
 }
@@ -50,129 +46,75 @@ source "hyperv-vmcx" "nuc" {
   winrm_username = var.winrm_username
   winrm_password = var.winrm_password
   winrm_use_ntlm = true
-  winrm_timeout  = "60m"
+  winrm_timeout  = "15m"
 
   # Sysprep in the last provisioner shuts the VM down; let Packer treat that as done.
-  shutdown_timeout = "30m"
+  shutdown_timeout = "5m"
+  skip_export      = true
+  skip_compaction  = true
 }
 
 build {
   name    = "win-hw-wim-bake"
   sources = ["source.hyperv-vmcx.nuc"]
 
-  # ---- 1. Windows updates (bake them in, so deploy doesn't fight WU) ----
-  # Controlled by var.windows_update (per-image config; default OFF for fast
-  # iteration, ON for production). Packer HCL can't conditionally include a
-  # provisioner, so when disabled we search already-installed updates and exclude
-  # everything -> the provisioner finds nothing to install and returns in seconds.
-  provisioner "windows-update" {
-    # Enabled: latest applicable, not-yet-installed, non-Preview KBs (single pass).
-    # Disabled: a no-op search that installs nothing.
-    search_criteria = var.windows_update ? "IsInstalled=0" : "IsInstalled=1"
-    filters = var.windows_update ? [
-      "exclude:$_.Title -like '*Preview*'",
-      "include:$true",
-    ] : ["exclude:$true"]
-  }
-  # 60m, not the 30m default-ish value we started with: on a windows_update=true
-  # image this reboot runs the "Working on updates" apply pass through BOTH shutdown
-  # and boot, and on this nested-virt guest the reboot also lands as a full power-off
-  # that the host watchdog has to restart (see New-WinHwWim.ps1). 30m was not enough.
-  provisioner "windows-restart" {
-    restart_timeout = "60m"
-  }
-
-  # ---- 2. Upload bake scripts ----
   provisioner "file" {
-    source      = "${path.root}/scripts/"
-    destination = "C:/wim-bake/"
-    # The first WinRM session after reboot can close during the copy.
-    pause_before = var.image_name == "win11-24h2-hw-test" ? "30s" : "0s"
-    max_retries  = var.image_name == "win11-24h2-hw-test" ? 2 : 0
-  }
-
-  # ---- 3. Bake: install puppet/git, clone ronin, AppX (provisioned) removal, puppet apply of the BAKE role ----
-  provisioner "powershell" {
-    timeout           = var.image_name == "win11-24h2-hw-test" ? "75m" : "0s"
-    elevated_user     = var.winrm_username
-    elevated_password = var.winrm_password
-    environment_vars = [
-      "RONIN_ORG=${var.ronin_org}",
-      "RONIN_REPO=${var.ronin_repo}",
-      "RONIN_BRANCH=${var.ronin_branch}",
-      "RONIN_HASH=${var.ronin_hash}",
-      "BAKE_ROLE=${var.bake_role}",
-      "PUPPET_VERSION=${var.puppet_version}",
-      "GIT_VERSION=${var.git_version}",
-      "OPENVOX_VERSION=${var.openvox_version}",
-      "RONIN_EXT_SRC=${var.ronin_ext_src}",
-    ]
-    scripts = ["${path.root}/scripts/bake-bootstrap.ps1"]
-    # puppet apply returns 2 when it applied changes — that is success here.
-    valid_exit_codes = [0, 2]
-  }
-
-  # 60m for the same reason as the post-WU restart above: run 31428853582
-  # (win11-24h2-hw, the first windows_update=true bake) timed out here at 30m with
-  # "A system shutdown is in progress.(1115)" -> "Timeout waiting for machine to
-  # restart" AFTER a clean puppet apply, losing the whole 1h41m build.
-  provisioner "windows-restart" {
-    restart_timeout = "60m"
-  }
-
-  # ---- 3b. Release notes / SBOM (same mechanism as the Azure gallery images) ----
-  # azure.pkr.hcl drops the BootStrap module into the guest's module path, calls
-  # Set-ReleaseNotes, and downloads the markdown it writes; the workflow then commits it
-  # to sboms/ on main via .github/workflows/upload-release-notes.yml. Same three steps
-  # here, so a baked WIM gets an inventory the same way a gallery image does.
-  # Runs AFTER puppet (so the catalog's software is installed) and BEFORE sysprep.
-  # NOTE the coverage difference vs a gallery image: the bake role excludes
-  # windows_worker_runner, so generic-worker/worker-runner are installed at DEPLOY time
-  # and cannot appear here. This inventories what the WIM actually ships.
-  provisioner "file" {
-    source      = "${path.root}/../../../scripts/windows/CustomFunctions/Bootstrap"
-    destination = "C:/Windows/System32/WindowsPowerShell/v1.0/Modules/"
-    max_retries = 3
+    content     = "WinRM smoke before reboot"
+    destination = "C:/Windows/Temp/winrm-smoke-before.txt"
+    timeout     = "3m"
   }
 
   provisioner "powershell" {
     elevated_user     = var.winrm_username
     elevated_password = var.winrm_password
-    environment_vars = [
-      "sbom_config=${var.image_name}",
-      "sbom_version=${var.build_id}",
-      "src_organisation=${var.ronin_org}",
-      "src_Repository=${var.ronin_repo}",
-      "src_Branch=${var.ronin_branch}",
-      # The gallery images pass a deploymentId here; the ronin commit is our equivalent -
-      # it is what pins the puppet content this image was baked from.
-      "deploymentId=${var.ronin_hash}",
-    ]
     inline = [
-      "Import-Module BootStrap -Force;",
-      "Set-ReleaseNotes -Config $ENV:sbom_config -Version $ENV:sbom_version -Organization $ENV:src_organisation -Branch $ENV:src_Branch -Repository $ENV:src_Repository -DeploymentId $ENV:deploymentId"
+      "$ErrorActionPreference = 'Stop'",
+      "if ((Get-Content C:/Windows/Temp/winrm-smoke-before.txt -Raw) -ne 'WinRM smoke before reboot') { throw 'Small upload mismatch' }",
+      "Write-Output ('WINRM-SMOKE before reboot elevated OK at ' + [DateTime]::UtcNow.ToString('o'))",
     ]
+    timeout = "3m"
   }
 
   provisioner "file" {
-    source      = "C:/${var.image_name}-${var.build_id}.md"
-    destination = var.sbom_path
-    direction   = "download"
-    max_retries = 3
+    source      = "${var.temp_path}/winrm-smoke.bin"
+    destination = "C:/Windows/Temp/winrm-smoke-before.bin"
+    timeout     = "5m"
   }
 
-  # ---- 4. Scrub machine-specific state + Sysprep /generalize /shutdown ----
-  #        (this powers the VM off; Packer then finalizes the artifact)
+  provisioner "powershell" {
+    inline  = ["if ((Get-Item C:/Windows/Temp/winrm-smoke-before.bin -ErrorAction Stop).Length -ne 16MB) { throw 'Large upload size mismatch' }", "Write-Output ('WINRM-SMOKE before reboot large upload OK at ' + [DateTime]::UtcNow.ToString('o'))"]
+    timeout = "3m"
+  }
+
+  provisioner "windows-restart" {
+    restart_timeout = "10m"
+  }
+
+  provisioner "file" {
+    content     = "WinRM smoke after reboot"
+    destination = "C:/Windows/Temp/winrm-smoke-after.txt"
+    timeout     = "3m"
+  }
+
   provisioner "powershell" {
     elevated_user     = var.winrm_username
     elevated_password = var.winrm_password
-    scripts           = ["${path.root}/scripts/sysprep-generalize.ps1"]
+    inline = [
+      "$ErrorActionPreference = 'Stop'",
+      "if ((Get-Content C:/Windows/Temp/winrm-smoke-after.txt -Raw) -ne 'WinRM smoke after reboot') { throw 'Small upload mismatch' }",
+      "Write-Output ('WINRM-SMOKE after reboot elevated OK at ' + [DateTime]::UtcNow.ToString('o'))",
+    ]
+    timeout = "3m"
   }
 
-  # ---- 5. Capture the generalized VHDX -> golden WIM (runs on the host) ----
-  post-processor "shell-local" {
-    inline = [
-      "powershell -NoProfile -ExecutionPolicy Bypass -File \"${path.root}/scripts/capture-wim.ps1\" -BuildDir \"${var.output_directory}\" -OutWim \"${var.output_wim}\" -Name \"${var.capture_name}\""
-    ]
+  provisioner "file" {
+    source      = "${var.temp_path}/winrm-smoke.bin"
+    destination = "C:/Windows/Temp/winrm-smoke-after.bin"
+    timeout     = "5m"
+  }
+
+  provisioner "powershell" {
+    inline  = ["if ((Get-Item C:/Windows/Temp/winrm-smoke-after.bin -ErrorAction Stop).Length -ne 16MB) { throw 'Large upload size mismatch' }", "Write-Output ('WINRM-SMOKE after reboot large upload OK at ' + [DateTime]::UtcNow.ToString('o'))", "Write-Output 'WIM-WATCHDOG-STOP: WinRM smoke complete'"]
+    timeout = "3m"
   }
 }

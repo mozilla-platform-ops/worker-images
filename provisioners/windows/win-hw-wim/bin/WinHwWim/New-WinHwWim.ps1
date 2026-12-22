@@ -68,6 +68,11 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+$smokeSource = [regex]::Match([string]$BuildId, '^winrm-smoke-(stock|manual)-[0-9]+-[0-9]+$')
+if ($Image -ne 'win11-24h2-hw-test' -or -not $smokeSource.Success) {
+    throw 'This experiment only accepts win11-24h2-hw-test with build_id winrm-smoke-stock or winrm-smoke-manual.'
+}
+$sourceCase = $smokeSource.Groups[1].Value
 
 # --- Paths -------------------------------------------------------------------
 $Root      = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path   # wim-packer/
@@ -152,9 +157,8 @@ if ($cfg.ContainsKey('scripts') -and $cfg['scripts']) { $scripts = @($cfg['scrip
 # edition without a bake. Existing configs retain prep/build/publish. -Stages overrides.
 $isoEnabled = ("$(Get-Val 'iso' 'enabled')".Trim() -match '^(true|1|yes)$')
 $plainWim = ("$(Get-Val 'wim' 'plain')".Trim() -match '^(true|1|yes)$')
-if (-not $PSBoundParameters.ContainsKey('Stages')) {
-    $Stages = if ($isoEnabled) { @('iso') } elseif ($plainWim) { @('plain', 'publish') } else { @('prep', 'build', 'publish') }
-}
+$Stages = @('prep', 'build')
+if ($sourceCase -eq 'stock') { $baseWim = 'win11-24h2-base-install.wim' }
 
 $roninOrg  = Get-Val 'ronin' 'org'
 $roninRepo = Get-Val 'ronin' 'repo'
@@ -379,6 +383,9 @@ if ($Stages -contains 'build') {
     # Packer builds the working VM (+ its RAM-sized memory file) under temp_path.
     $pkrTmp = Join-Path $work 'pkrtmp'
     New-Item -ItemType Directory -Path $pkrTmp -Force | Out-Null
+
+    $payload = [IO.File]::Create((Join-Path $pkrTmp 'winrm-smoke.bin'))
+    try { $payload.SetLength(16MB) } finally { $payload.Dispose() }
 
     # Keep credentials out of the variable file.
     $varFile = Join-Path $work 'build.pkrvars.hcl'
@@ -618,6 +625,32 @@ sbom_path        = "$($sbomMd -replace '\\','/')"
         }
     } -ArgumentList $cloneVm, $pkrLog, $wdLog, 'packer', $WinRMPassword, $hostNetworkBootstrap
 
+    $probe = [scriptblock]::Create((Get-Content -LiteralPath (Join-Path $ScriptDir 'get-winrm-smoke-state.ps1') -Raw))
+    $monitor = Start-Job -ArgumentList $cloneVm, $WinRMPassword, $probe.ToString() -ScriptBlock {
+        param($Name, $Password, $Body)
+        $credential = [pscredential]::new('packer', (ConvertTo-SecureString $Password -AsPlainText -Force))
+        $probe = [scriptblock]::Create($Body)
+        $previous = ''
+        while ($true) {
+            try {
+                if ((Get-VM -Name $Name -ErrorAction Stop).State -eq 'Running') {
+                    $line = Invoke-Command -VMName $Name -Credential $credential -ScriptBlock $probe -ErrorAction Stop
+                    if ($line -ne $previous) {
+                        Write-Output "$([datetime]::UtcNow.ToString('o')) GUEST $line"
+                        $previous = $line
+                    }
+                }
+            } catch {
+                $id = $_.FullyQualifiedErrorId -replace '[^\w.,-]', ''
+                if ($previous -ne $id) {
+                    Write-Output "$([datetime]::UtcNow.ToString('o')) GUEST sample unavailable ($id)"
+                    $previous = $id
+                }
+            }
+            Start-Sleep -Seconds 4
+        }
+    }
+
     $previousWinrmPassword = [Environment]::GetEnvironmentVariable('PKR_VAR_winrm_password', 'Process')
     Push-Location $Root
     try {
@@ -630,57 +663,33 @@ sbom_path        = "$($sbomMd -replace '\\','/')"
         # -on-error=abort leaves the failed VM + dirs in place so the bake (esp. the
         # puppet apply) can be inspected / iterated via PowerShell Direct instead of a
         # ~40-min rebuild. Successful runs still clean up normally.
-        # OPTION-1 EXPERIMENT for the StepCloneVM "Set-VMFirmware/Set-VMProcessor ...
-        # cannot be performed while the object is in its current state" flake. A plain
-        # in-place retry (re-clone only) was proven futile - every clone on a given host
-        # failed identically. This retry instead REBUILDS THE SOURCE VM before re-cloning,
-        # to test whether stale SOURCE state (vs. the host itself) is the cause: if a fresh
-        # source clears it, great; if register-base-vm's OWN Set-VMFirmware also throws
-        # "current state", that proves the host is bad and we abandon it (re-dispatch).
-        $maxTries = 2
-        for ($try = 1; $try -le $maxTries; $try++) {
-            & packer build -on-error=abort -var-file="$varFile" . 2>&1 | Tee-Object -FilePath $pkrLog
-            if ($LASTEXITCODE -eq 0) { break }
-            # Match the step that actually FAILED, not any mention of StepCloneVM: Packer
-            # prints `aborted: skipping cleanup of step "StepCloneVM"` on EVERY failure,
-            # so a bare 'StepCloneVM' match classified unrelated failures as clone flakes
-            # and burned a second full build on them (run 31428853582: a post-bake
-            # windows-restart timeout was retried as a "clone flake", and the retry then
-            # died on the real host flake). StepEnableIntegrationService is part of the
-            # same host clone-flake family and IS retryable.
-            $flakeSteps = 'StepCloneVM', 'StepEnableIntegrationService'
-            $cloneFlake = $flakeSteps | Where-Object {
-                Select-String -Path $pkrLog -Pattern "Step `"$_`" failed" -SimpleMatch -Quiet -ErrorAction SilentlyContinue
-            } | Select-Object -First 1
-            if (-not $cloneFlake -or $try -eq $maxTries) {
-                if (Test-Path $wdLog) {
-                    Write-Host "`n-- boot watchdog log ($wdLog) --"
-                    # 200, not 40: a single PowerShell Direct stall capture is ~30 lines and
-                    # truncating it would defeat the point of taking it.
-                    Get-Content $wdLog -Tail 200
-                    Write-Host "-- end boot watchdog log --`n"
-                }
-                throw "packer build rc=$LASTEXITCODE"
+        & packer version
+        & packer build -on-error=abort -var-file="$varFile" . 2>&1 | ForEach-Object {
+            Receive-Job -Job $monitor -ErrorAction SilentlyContinue | Write-Host
+            "$([datetime]::UtcNow.ToString('o')) $_"
+        } | Tee-Object -FilePath $pkrLog
+        $packerExit = $LASTEXITCODE
+        if ($packerExit) {
+            $credential = [pscredential]::new('packer', (ConvertTo-SecureString $WinRMPassword -AsPlainText -Force))
+            try {
+                Invoke-Command -VMName $cloneVm -Credential $credential -ScriptBlock $probe -ArgumentList $true -ErrorAction Stop |
+                    ForEach-Object { Write-Host "$([datetime]::UtcNow.ToString('o')) FAILURE $_" }
             }
-            Write-Warning "$cloneFlake flake (attempt $try): rebuilding the SOURCE VM, then re-cloning once."
-            Get-VM -Name $cloneVm -ErrorAction SilentlyContinue | ForEach-Object {
-                Stop-VM $_ -TurnOff -Force -ErrorAction SilentlyContinue
-                Remove-VM $_ -Force -ErrorAction SilentlyContinue
-            }
-            if (Test-Path $buildDir) { Remove-Item $buildDir -Recurse -Force -ErrorAction SilentlyContinue }
-            Get-ChildItem $pkrTmp -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-            if (Get-VM -Name $vmName -ErrorAction SilentlyContinue) { Remove-VM -Name $vmName -Force }
-            & $ps 'register-base-vm.ps1' @('-VmName', $vmName, '-Vhdx', $vhdx, '-SwitchName', $switch, '-Cpus', $cpus, '-MemoryStartupMB', $memMb)
-            Start-Sleep -Seconds 10
+            catch { Write-Host "Failure snapshot unavailable ($($_.FullyQualifiedErrorId -replace '[^\w.,-]', ''))" }
+            throw "Packer smoke failed (exit $packerExit)."
         }
     }
     finally {
         [Environment]::SetEnvironmentVariable('PKR_VAR_winrm_password', $previousWinrmPassword, 'Process')
         Pop-Location
+        Stop-Job -Job $monitor -ErrorAction SilentlyContinue
+        Receive-Job -Job $monitor -ErrorAction SilentlyContinue | Write-Host
+        Remove-Job -Job $monitor -Force -ErrorAction SilentlyContinue
         if ($watchdog) { Stop-Job $watchdog -ErrorAction SilentlyContinue; Remove-Job $watchdog -Force -ErrorAction SilentlyContinue }
         if (Test-Path -LiteralPath $varFile) { Remove-Item -LiteralPath $varFile -Force -ErrorAction Stop }
     }
-    if (-not (Test-Path $goldenWim)) { throw "build finished but golden WIM missing: $goldenWim" }
+    Write-Host 'WINRM-SMOKE PASSED before and after reboot'
+    return
 }
 
 # --- Stage: publish -----------------------------------------------------------
