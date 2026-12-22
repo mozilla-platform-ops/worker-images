@@ -108,7 +108,11 @@ foreach ($channel in $logs) {
                 Select-Object -ExpandProperty '#text'
             $result = $event.EventData.Data | Where-Object { $_.Name -in 'ResultCode','ErrorCode' -and $_.'#text' -match '^(?:0x)?[0-9a-f]+$' } |
                 Select-Object -ExpandProperty '#text'
-            '{0} {1} ID={2} Record={3} Task={4} Result={5}' -f $event.System.TimeCreated.SystemTime, $_.ProviderName, $_.Id, $_.RecordId, $taskName, $result
+            $restart = if ($_.Id -eq 1074) {
+                [regex]::Matches([string]$_.Message, '(?i)CloudExperienceHostBroker\.exe|packer restart|Operating System: Reconfiguration|0x[0-9a-f]{8}') |
+                    Select-Object -ExpandProperty Value -Unique
+            }
+            '{0} {1} ID={2} Record={3} Task={4} Result={5} {6}' -f $event.System.TimeCreated.SystemTime, $_.ProviderName, $_.Id, $_.RecordId, $taskName, $result, ($restart -join ',')
         }
 }
 
@@ -137,7 +141,12 @@ foreach ($file in 'Temp\remove-build-access.log', 'Temp\bake-network.log', 'Pant
         continue
     }
     # These logs can mention Windows Setup inputs. Emit known terms, dates and XML filenames only.
-    $pattern = '(?i)firstlogoncommands|set-bake-network\.ps1|remove-build-access|runsynchronous|oobesystem|specialize|autologon|localaccounts|skipping pass|no unattend|already processed|[a-z]:\\[\w.\\ -]+\.xml|0x[0-9a-f]+'
+    $pattern = @(
+        '(?i)firstlogoncommands|set-bake-network\.ps1|remove-build-access|runsynchronous|oobesystem|specialize|autologon|localaccounts'
+        'skipping pass|no unattend|already processed|[a-z]:\\[\w.\\ -]+\.xml|0x[0-9a-f]+|IMAGE_STATE_[A-Z_]+'
+        'ZDP_[A-Z]+|Launching ZDP background task in response to NETWORKSTATUS setting change|Detected Reboot Required after ZDP install'
+        'UserOOBEController::Exit\(\) started \[\d+\]|OOBE Monitor event received: \d+'
+    ) -join '|'
     Get-Content -LiteralPath $path -Tail 1500 | ForEach-Object {
         $terms = [regex]::Matches($_, $pattern) | ForEach-Object Value
         if ($terms) {
