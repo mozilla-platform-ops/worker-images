@@ -125,6 +125,7 @@ jobs:
   # No `if: always()`: a failed bake produces no artifact, and the reusable workflow
   # treats "nothing downloaded" as an error, which would just double-report the failure.
   sbom:
+    if: ${{ inputs.image != 'win11-24h2-hw-test' || !startsWith(inputs.build_id, 'winrm-smoke-') }}
     needs: build
     permissions:
       actions: read

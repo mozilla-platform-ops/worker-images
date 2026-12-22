@@ -134,3 +134,8 @@ variable "sbom_path" {
   default     = ""
   description = "Host path Packer downloads the guest's release-notes markdown to. Empty = skip generation (set per-image by the orchestrator)."
 }
+
+variable "smoke_readiness" {
+  type    = bool
+  default = false
+}

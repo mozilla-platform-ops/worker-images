@@ -1,4 +1,4 @@
-param([bool] $IncludeLogs)
+param([bool] $IncludeLogs, [bool] $ReadinessOnly)
 
 $oobeComplete = $null
 $oobeQueryError = $null
@@ -29,6 +29,30 @@ namespace WinHwWim {
 $setup = Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\Setup'
 $imageState = Get-ItemPropertyValue 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Setup\State' ImageState -ErrorAction SilentlyContinue
 $service = Get-CimInstance Win32_Service -Filter "Name='WinRM'"
+$boot = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime
+if ($ReadinessOnly) {
+    $address = Get-NetIPAddress -AddressFamily IPv4 -IPAddress '192.168.234.10' -ErrorAction SilentlyContinue |
+        Where-Object { $_.PrefixLength -eq 24 -and $_.AddressState -eq 'Preferred' } | Select-Object -First 1
+    $gateway = if ($address) {
+        Get-NetRoute -InterfaceIndex $address.InterfaceIndex -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue |
+            Where-Object NextHop -eq '192.168.234.1'
+    }
+    $listener = Get-NetTCPConnection -LocalPort 5985 -State Listen -ErrorAction SilentlyContinue |
+        Where-Object LocalAddress -in '::','0.0.0.0','192.168.234.10'
+    [ordered]@{
+        bootUtc = $boot.ToUniversalTime().ToString('o')
+        setupState = $imageState
+        setupInProgress = $setup.SystemSetupInProgress
+        oobeInProgress = $setup.OOBEInProgress
+        oobeComplete = $oobeComplete
+        oobeQueryError = $oobeQueryError
+        interfaceIndex = $address.InterfaceIndex
+        gatewayReady = [bool]$gateway
+        winrmPid = $service.ProcessId
+        winrmReady = $service.State -eq 'Running' -and [bool]$listener
+    } | ConvertTo-Json -Compress
+    return
+}
 $account = Get-LocalUser -Name packer -ErrorAction SilentlyContinue
 $winlogon = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
 $interactive = & { $ErrorActionPreference = 'Continue'; quser.exe 2>&1 }
@@ -43,7 +67,6 @@ $packerTasks = Get-ScheduledTask -TaskName 'packer-*' -ErrorAction SilentlyConti
 }
 $task = Get-ScheduledTask -TaskName BakeNetwork -ErrorAction SilentlyContinue
 $taskInfo = if ($task) { $task | Get-ScheduledTaskInfo }
-$boot = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime
 $pending = Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending'
 $oobe = Get-Process -Name msoobe,oobeldr,CloudExperienceHostBroker,setup,setuphost,TiWorker -ErrorAction SilentlyContinue |
     Select-Object -ExpandProperty ProcessName -Unique

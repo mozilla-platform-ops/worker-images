@@ -68,11 +68,12 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-$smokeSource = [regex]::Match([string]$BuildId, '^winrm-smoke-(stock|manual)-[0-9]+-[0-9]+$')
+$smokeSource = [regex]::Match([string]$BuildId, '^winrm-smoke-(stock|manual)(-gated)?-[0-9]+-[0-9]+$')
 if ($Image -ne 'win11-24h2-hw-test' -or -not $smokeSource.Success) {
-    throw 'This experiment only accepts win11-24h2-hw-test with build_id winrm-smoke-stock or winrm-smoke-manual.'
+    throw 'This experiment only accepts win11-24h2-hw-test with a stock or manual smoke build ID with an optional -gated suffix.'
 }
 $sourceCase = $smokeSource.Groups[1].Value
+$readinessGate = $smokeSource.Groups[2].Success
 
 # --- Paths -------------------------------------------------------------------
 $Root      = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path   # wim-packer/
@@ -411,6 +412,7 @@ output_wim       = "$($goldenWim -replace '\\','/')"
 capture_name     = "$Image-$BuildId"
 image_name       = "$Image"
 build_id         = "$BuildId"
+smoke_readiness = $($readinessGate.ToString().ToLowerInvariant())
 sbom_path        = "$($sbomMd -replace '\\','/')"
 "@ | Set-Content -Path $varFile -Encoding utf8
 
@@ -665,8 +667,7 @@ sbom_path        = "$($sbomMd -replace '\\','/')"
     $diagnosticCredential = [pscredential]::new('packer', (ConvertTo-SecureString $WinRMPassword -AsPlainText -Force))
     function Write-SmokeDiagnostics([string] $Label) {
         try {
-            Invoke-Command -VMName $cloneVm -Credential $diagnosticCredential -ScriptBlock $probe -ArgumentList $true -ErrorAction Stop |
-                ForEach-Object { Write-Host "$([datetime]::UtcNow.ToString('o')) $Label $_" }
+            & (Join-Path $ScriptDir 'winrm-smoke-host.ps1') -Phase $Label -Credential $diagnosticCredential -VmName $cloneVm
         }
         catch { Write-Host "$Label snapshot unavailable ($($_.FullyQualifiedErrorId -replace '[^\w.,-]', ''))" }
     }
@@ -681,17 +682,25 @@ sbom_path        = "$($sbomMd -replace '\\','/')"
         # -on-error=abort leaves the failed VM + dirs in place so the bake (esp. the
         # puppet apply) can be inspected / iterated via PowerShell Direct instead of a
         # ~40-min rebuild. Successful runs still clean up normally.
+        $required = foreach ($phase in 'before','after') {
+            foreach ($check in 'elevated','large upload') { "WINRM-SMOKE $phase reboot $check OK at " }
+        }
+        $seen = [Collections.Generic.HashSet[string]]::new()
         & packer version
         & packer build -on-error=abort -var-file="$varFile" . 2>&1 | ForEach-Object {
             Receive-Job -Job $monitor -ErrorAction SilentlyContinue | Write-Host
             "$([datetime]::UtcNow.ToString('o')) $_"
-            if ("$_" -match 'WIM-WATCHDOG-STOP: WinRM smoke complete') { Write-SmokeDiagnostics 'COMPLETION' }
+            foreach ($marker in $required) {
+                if ("$_".Contains($marker)) { [void]$seen.Add($marker) }
+            }
         } | Tee-Object -FilePath $pkrLog
         $packerExit = $LASTEXITCODE
         if ($packerExit) {
             Write-SmokeDiagnostics 'FAILURE'
             throw "Packer smoke failed (exit $packerExit)."
         }
+        $missing = @($required | Where-Object { -not $seen.Contains($_) })
+        if ($missing.Count) { throw "Packer exited without required guest checkpoints: $($missing -join ', ')" }
     }
     finally {
         [Environment]::SetEnvironmentVariable('PKR_VAR_winrm_password', $previousWinrmPassword, 'Process')

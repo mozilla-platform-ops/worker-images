@@ -58,6 +58,12 @@ build {
   name    = "win-hw-wim-bake"
   sources = ["source.hyperv-vmcx.nuc"]
 
+  provisioner "shell-local" {
+    only               = var.smoke_readiness ? ["hyperv-vmcx.nuc"] : ["hyperv-vmcx.ungated"]
+    tempfile_extension = ".cmd"
+    inline             = ["powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File scripts\\winrm-smoke-host.ps1 -Phase initial"]
+  }
+
   provisioner "file" {
     content     = "WinRM smoke before reboot"
     destination = "C:/Windows/Temp/winrm-smoke-before.txt"
@@ -92,6 +98,12 @@ build {
     restart_timeout = "10m"
   }
 
+  provisioner "shell-local" {
+    only               = var.smoke_readiness ? ["hyperv-vmcx.nuc"] : ["hyperv-vmcx.ungated"]
+    tempfile_extension = ".cmd"
+    inline             = ["powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File scripts\\winrm-smoke-host.ps1 -Phase post-restart"]
+  }
+
   provisioner "file" {
     content     = "WinRM smoke after reboot"
     destination = "C:/Windows/Temp/winrm-smoke-after.txt"
@@ -118,7 +130,15 @@ build {
   }
 
   provisioner "powershell" {
-    inline  = ["if ((Get-Item C:/Windows/Temp/winrm-smoke-after.bin -ErrorAction Stop).Length -ne 16MB) { throw 'Large upload size mismatch' }", "Write-Output ('WINRM-SMOKE after reboot large upload OK at ' + [DateTime]::UtcNow.ToString('o'))", "Write-Output 'WIM-WATCHDOG-STOP: WinRM smoke complete'"]
+    inline  = ["if ((Get-Item C:/Windows/Temp/winrm-smoke-after.bin -ErrorAction Stop).Length -ne 16MB) { throw 'Large upload size mismatch' }", "Write-Output ('WINRM-SMOKE after reboot large upload OK at ' + [DateTime]::UtcNow.ToString('o'))"]
     timeout = "3m"
+  }
+
+  provisioner "shell-local" {
+    tempfile_extension = ".cmd"
+    inline = [
+      "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File scripts\\winrm-smoke-host.ps1 -Phase completion",
+      "echo WIM-WATCHDOG-STOP: WinRM smoke complete",
+    ]
   }
 }

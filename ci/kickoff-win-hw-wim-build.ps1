@@ -205,6 +205,11 @@ else { Write-Host ("== Build log streamed live above ({0} lines) ==" -f $streamP
 if ($null -eq $rc) { throw "Build did not finish within $maxMinutes minutes (timed out; VM will be torn down)." }
 if ($rc -ne 0) { throw "Build FAILED (exit $rc). See log above." }
 
+if ($image -eq 'win11-24h2-hw-test' -and $buildId -match '^winrm-smoke-(stock|manual)(-gated)?-[0-9]+-[0-9]+$') {
+    Write-Host "== Smoke build succeeded: $image (build $buildId, commit $revision) =="
+    exit 0
+}
+
 # --- Release notes / SBOM -----------------------------------------------------
 try {
     $sbomName = "$statusPrefix/$image-$buildId.md"
