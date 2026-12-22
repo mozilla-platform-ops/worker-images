@@ -504,6 +504,14 @@ sbom_path        = "$($sbomMd -replace '\\','/')"
                 $ErrorActionPreference = 'Stop'
                 $helper = Join-Path $env:SystemRoot 'Setup\Scripts\set-bake-network.ps1'
                 if (-not (Test-Path -LiteralPath $helper)) { throw 'Bake network helper is missing.' }
+                $taskChannel = 'Microsoft-Windows-TaskScheduler/Operational'
+                try {
+                    if (-not (Get-WinEvent -ListLog $taskChannel).IsEnabled) {
+                        & wevtutil.exe sl $taskChannel /e:true | Out-Null
+                        if ($LASTEXITCODE) { throw 'wevtutil could not enable the task channel' }
+                    }
+                    $taskTrace = 'enabled'
+                } catch { $taskTrace = 'unavailable' }
                 $started = $false
                 if (-not (Get-NetIPAddress -IPAddress $ExpectedIp -ErrorAction SilentlyContinue) -or
                     (Get-Service WinRM).Status -ne 'Running') {
@@ -515,8 +523,10 @@ sbom_path        = "$($sbomMd -replace '\\','/')"
                     Started = $started
                     HasIp = [bool](Get-NetIPAddress -IPAddress $ExpectedIp -ErrorAction SilentlyContinue)
                     WinRMRunning = (Get-Service WinRM).Status -eq 'Running'
+                    TaskTrace = $taskTrace
                 }
             }
+            Write-Wd "Task Scheduler Operational log: $($result.TaskTrace)"
             if ($result.Started) { Write-Wd 'host network bootstrap: ran set-bake-network.ps1 over PowerShell Direct' }
             if (-not ($result.HasIp -and $result.WinRMRunning)) {
                 return "guest reports static IP=$($result.HasIp), WinRM running=$($result.WinRMRunning)"
@@ -652,6 +662,14 @@ sbom_path        = "$($sbomMd -replace '\\','/')"
     }
 
     $previousWinrmPassword = [Environment]::GetEnvironmentVariable('PKR_VAR_winrm_password', 'Process')
+    $diagnosticCredential = [pscredential]::new('packer', (ConvertTo-SecureString $WinRMPassword -AsPlainText -Force))
+    function Write-SmokeDiagnostics([string] $Label) {
+        try {
+            Invoke-Command -VMName $cloneVm -Credential $diagnosticCredential -ScriptBlock $probe -ArgumentList $true -ErrorAction Stop |
+                ForEach-Object { Write-Host "$([datetime]::UtcNow.ToString('o')) $Label $_" }
+        }
+        catch { Write-Host "$Label snapshot unavailable ($($_.FullyQualifiedErrorId -replace '[^\w.,-]', ''))" }
+    }
     Push-Location $Root
     try {
         $env:PKR_VAR_winrm_password = $WinRMPassword
@@ -667,15 +685,11 @@ sbom_path        = "$($sbomMd -replace '\\','/')"
         & packer build -on-error=abort -var-file="$varFile" . 2>&1 | ForEach-Object {
             Receive-Job -Job $monitor -ErrorAction SilentlyContinue | Write-Host
             "$([datetime]::UtcNow.ToString('o')) $_"
+            if ("$_" -match 'WIM-WATCHDOG-STOP: WinRM smoke complete') { Write-SmokeDiagnostics 'COMPLETION' }
         } | Tee-Object -FilePath $pkrLog
         $packerExit = $LASTEXITCODE
         if ($packerExit) {
-            $credential = [pscredential]::new('packer', (ConvertTo-SecureString $WinRMPassword -AsPlainText -Force))
-            try {
-                Invoke-Command -VMName $cloneVm -Credential $credential -ScriptBlock $probe -ArgumentList $true -ErrorAction Stop |
-                    ForEach-Object { Write-Host "$([datetime]::UtcNow.ToString('o')) FAILURE $_" }
-            }
-            catch { Write-Host "Failure snapshot unavailable ($($_.FullyQualifiedErrorId -replace '[^\w.,-]', ''))" }
+            Write-SmokeDiagnostics 'FAILURE'
             throw "Packer smoke failed (exit $packerExit)."
         }
     }
