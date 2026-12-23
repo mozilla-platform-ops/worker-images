@@ -83,7 +83,7 @@ pools:
     src_Organisation: "mozilla-platform-ops"
     src_Repository: "ronin_puppet"
     src_Branch: "bug2104457-perf-debug-dev-drive"
-    hash: "f8ab25fed5e514b7aa92f102ec20f3803eff9963"
+    hash: "0706f4b49fd77a528fe9dc1cd12ef704e1279af4"
     secret_date: "02-06-2026"
     domain_suffix: "wintest2.releng.mdc1.mozilla.com"
     nodes:
