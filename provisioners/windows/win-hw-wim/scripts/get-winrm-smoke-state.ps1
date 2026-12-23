@@ -116,7 +116,7 @@ $taskState = if ($task) {
 if (-not $IncludeLogs) { return }
 
 'WinRM listener configuration:'
-winrm.exe enumerate winrm/config/listener 2>$null
+& (Join-Path $env:SystemRoot 'System32\winrm.cmd') enumerate winrm/config/listener 2>$null
 
 $logs = 'Microsoft-Windows-WinRM/Operational', 'Microsoft-Windows-NetworkProfile/Operational',
     'Microsoft-Windows-TaskScheduler/Operational', 'Microsoft-Windows-PowerShell/Operational',
