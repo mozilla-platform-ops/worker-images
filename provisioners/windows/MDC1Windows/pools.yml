@@ -82,9 +82,8 @@ pools:
     image: "win11-24h2-hw-20260908-172915"
     src_Organisation: "mozilla-platform-ops"
     src_Repository: "ronin_puppet"
-    dev: "relops-2699-tc-118.1.0-pxe"
-    src_Branch: "relops-2699-tc-118.1.0"
-    hash: "4c42ee7a"
+    src_Branch: "bug2104457-perf-debug-dev-drive"
+    hash: "f8ab25fed5e514b7aa92f102ec20f3803eff9963"
     secret_date: "02-06-2026"
     domain_suffix: "wintest2.releng.mdc1.mozilla.com"
     nodes:
