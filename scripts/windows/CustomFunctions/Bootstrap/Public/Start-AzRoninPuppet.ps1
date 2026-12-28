@@ -80,15 +80,7 @@ function Start-AzRoninPuppet {
                     }
                     if ($null -ne $ENV:COTKEY) {
                         try {
-                            New-Item -Path $ed_key -ItemType File -Force -ErrorAction Stop
-                            Write-Log -message  ('{0} :: Created {1}' -f $($MyInvocation.MyCommand.Name),$ed_key) -severity 'DEBUG'
-                        }
-                        catch {
-                            Write-Log -message  ('{0} :: Unable to create {1}. Error {2}' -f $($MyInvocation.MyCommand.Name), $ed_key, $_.Exception.Message) -severity 'ERROR'
-                            exit 1
-                        }
-                        try {
-                            Set-Content -Path $ed_key -Value $ENV:COTKEY -ErrorAction Stop
+                            Write-CoTKey -Path $ed_key -Value $ENV:COTKEY
                             Write-Log -message  ('{0} :: Wrote CoT key to {1}' -f $($MyInvocation.MyCommand.Name),$ed_key) -severity 'DEBUG'
                         }
                         catch {
@@ -146,15 +138,7 @@ function Start-AzRoninPuppet {
                     }
                     if ($null -ne $ENV:COTKEY) {
                         try {
-                            New-Item -Path $ed_key -ItemType File -Force -ErrorAction Stop
-                            Write-Log -message  ('{0} :: Created {1}' -f $($MyInvocation.MyCommand.Name),$ed_key) -severity 'DEBUG'
-                        }
-                        catch {
-                            Write-Log -message  ('{0} :: Unable to create {1}. Error {2}' -f $($MyInvocation.MyCommand.Name), $ed_key, $_.Exception.Message) -severity 'ERROR'
-                            exit 1
-                        }
-                        try {
-                            Set-Content -Path $ed_key -Value $ENV:COTKEY -ErrorAction Stop
+                            Write-CoTKey -Path $ed_key -Value $ENV:COTKEY
                             Write-Log -message  ('{0} :: Wrote CoT key to {1}' -f $($MyInvocation.MyCommand.Name),$ed_key) -severity 'DEBUG'
                         }
                         catch {
