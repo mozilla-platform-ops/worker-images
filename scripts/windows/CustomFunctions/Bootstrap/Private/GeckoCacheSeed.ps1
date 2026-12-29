@@ -33,6 +33,12 @@ function Add-SeedCache($Name, $Source, $Caches, $State, $Created) {
         throw "Cache already exists: $Name"
     }
     $null = New-Item -ItemType Directory -Path $Caches -Force
+    # generic-worker refuses to start if others can access its caches directory.
+    # A new directory inherits access for all users from the drive root, so
+    # restrict it to SYSTEM and Administrators before copying anything into it.
+    $acl = [Security.AccessControl.DirectorySecurity]::new()
+    $acl.SetSecurityDescriptorSddlForm('O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)')
+    Set-Acl -LiteralPath $Caches -AclObject $acl -ErrorAction Stop
     $pending = Join-Path $Caches ('.seed-' + [guid]::NewGuid())
     try {
         Copy-Item -LiteralPath $Source -Destination $pending -Recurse -Force
